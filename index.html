@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mesa Multiskill HITSS - Control Operativo Navidad</title>
+    <title>Mesa Multiskill HITSS - Control Operativo</title>
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 
@@ -100,17 +101,18 @@
                 <span id="badge-rol-activo" class="role-pill">ADP</span>
             </div>
             <div class="topbar-right">
+                <button class="btn btn-sm btn-gold" id="btn-abrir-modal-franja" onclick="abrirModalFranja()" style="display:none;">📅 Habilitar Franja</button>
                 <button class="btn btn-sm btn-outline" onclick="alternarTema()" id="btn-tema">🌙 Oscuro</button>
                 <span id="info-usuario-topbar" class="user-info-text"></span>
                 <button class="btn btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
             </div>
         </header>
 
-        <!-- VISTA A: OPERACIÓN DEL ASESOR (ADP) CON TU MOTOR ORIGINAL TOA -->
+        <!-- VISTA A: OPERACIÓN DEL ASESOR (ADP) -->
         <main id="vista-adp" style="display: none;">
             <section class="adp-kpi-banner">
                 <div class="kpi-pill">
-                    <span class="kpi-label">Mi Avance Hoy (SOTs)</span>
+                    <span class="kpi-label">Mi Avance (SOTs)</span>
                     <strong id="adp-avance-hoy">0 / 85 SOTs</strong>
                 </div>
                 <div class="kpi-pill">
@@ -132,16 +134,27 @@
             </section>
 
             <div class="grid-3-cols">
-                <!-- COLUMNA 1: PROCESADOR TOA + FORMATO FRANJA -->
+                <!-- COLUMNA 1: MODO MANUAL / PREDICTIVO + ASISTENTE DE SPEECH -->
                 <div class="col-stack">
                     <section class="card">
-                        <div class="card-header">
-                            <h3>1. Pegar Texto de TOA / SGA</h3>
+                        <div class="card-header flex-between">
+                            <h3>1. Extracción TOA / SGA</h3>
+                            <button class="btn btn-sm btn-gold" id="btn-toggle-modo" onclick="alternarModoOperacion()">Modo: MANUAL</button>
                         </div>
-                        <textarea id="rawInput" rows="5" placeholder="Pega aquí el texto extraído de TOA..."></textarea>
-                        <div class="btn-row" style="margin-top: 8px;">
-                            <button class="btn btn-primary" id="btnProcesarTOA" onclick="procesarTextoTOA()">Procesar Texto</button>
-                            <button class="btn btn-secondary" id="btnLimpiarCol1y2" onclick="limpiarColumnas1y2()">Limpiar</button>
+
+                        <!-- BARRA RÁPIDA MODO PREDICTIVO -->
+                        <div id="panel-predictivo" style="display: none; background: rgba(217,119,6,0.12); padding: 8px; border-radius: 6px; margin-bottom: 8px;">
+                            <span style="font-size: 0.78rem; font-weight: 700; display:block; margin-bottom: 5px;">⚡ Modo Predictivo Activo (SGA / TOA):</span>
+                            <div class="btn-row">
+                                <button class="btn btn-sm btn-primary" onclick="leerPortapapelesPredictivo()">📋 Leer Copiado SGA</button>
+                                <button class="btn btn-sm btn-dark" onclick="capturarPantallaSGA()">📸 Leer Pantalla SGA</button>
+                            </div>
+                        </div>
+
+                        <textarea id="rawInput" rows="4" placeholder="Pega aquí el texto extraído de TOA o SGA..."></textarea>
+                        <div class="btn-row" style="margin-top: 6px;">
+                            <button class="btn btn-primary" onclick="procesarTextoTOA()">Procesar Texto</button>
+                            <button class="btn btn-secondary" onclick="limpiarColumnas1y2()">Limpiar</button>
                         </div>
 
                         <div class="form-grid-2">
@@ -194,23 +207,21 @@
                         </div>
                     </section>
 
+                    <!-- ASISTENTE DE SPEECH EN VIVO -->
                     <section class="card">
-                        <div class="card-header">
-                            <h3>4. Formato para Habilitar Franja</h3>
+                        <div class="card-header flex-between">
+                            <h3>🎙️ Guía Speech Oficial</h3>
+                            <button class="btn btn-sm btn-danger" id="btn-escucha-voz" onclick="alternarEscuchaSpeech()">🎤 Escuchar</button>
                         </div>
                         <div class="form-group">
-                            <label>Supervisor a Cargo (Editable)</label>
-                            <input type="text" id="inputSupCargo" placeholder="Ej: SUPERVISOR EN TURNO" oninput="actualizarFormatoHabilitarFranja()">
+                            <select id="select-speech-guion" onchange="actualizarVistaSpeech()"></select>
                         </div>
-                        <textarea id="outputHabilitarFranja" rows="5" readonly placeholder="El formato para habilitar franja aparecerá aquí..."></textarea>
-                        <div class="btn-row" style="margin-top: 8px;">
-                            <button class="btn btn-primary" id="btnGenerarHabilitar" onclick="actualizarFormatoHabilitarFranja(); mostrarToast('✅ Formato generado');">Generar</button>
-                            <button class="btn btn-secondary" id="btnCopiarHabilitar" onclick="copiarTextoElemento('outputHabilitarFranja')">Copiar Formato</button>
-                        </div>
+                        <div id="speech-alerta-rebate" style="display:none; background:#fef3c7; color:#92400e; padding:6px 8px; border-radius:5px; font-size:0.78rem; font-weight:700; margin-bottom:6px;"></div>
+                        <textarea id="texto-speech-vivo" rows="8" readonly style="font-size:0.8rem; line-height:1.35;"></textarea>
                     </section>
                 </div>
 
-                <!-- COLUMNA 2: CATEGORÍAS ORIGINALES + CAMPOS DINÁMICOS + PLANTILLA -->
+                <!-- COLUMNA 2: TIPIFICACIÓN Y PLANTILLAS (CON DOBLE CASILLA FUERA DE TOA) -->
                 <section class="card">
                     <div class="card-header">
                         <h3>2. Registrar Gestión y Plantilla</h3>
@@ -245,35 +256,46 @@
                         <select id="selectSubcategoria" onchange="renderizarCamposDinamicos()"></select>
                     </div>
 
-                    <!-- CONTENEDOR DINÁMICO DE TU CÓDIGO ORIGINAL -->
-                    <div id="contenedorDinamico" style="margin-bottom: 12px;"></div>
+                    <div id="contenedorDinamico" style="margin-bottom: 10px;"></div>
 
-                  <!-- BOTONES INDEPENDIENTES -->
-                    <div class="btn-row" style="margin-top: 10px;">
-                        <button class="btn btn-primary" onclick="generarPlantillaSolo()">1. Generar Plantilla</button>
-                        <button class="btn btn-secondary" onclick="copiarTextoElemento('outputPlantilla')">2. Copiar Plantilla</button>
-                    </div>
-
-                    <div class="form-group" style="margin-top: 10px;">
-                        <label>Plantilla Generada</label>
-                        <textarea id="outputPlantilla" rows="9" placeholder="La plantilla generada aparecerá aquí..."></textarea>
-                    </div>
-
+                    <!-- BOTONES INDEPENDIENTES -->
                     <div class="btn-row">
-                        <button class="btn btn-success" onclick="guardarGestionEnBD()">3. Guardar en BD</button>
-                        <button class="btn btn-gold" onclick="abrirFormsAutocompletado()">4. Abrir Forms</button>
+                        <button class="btn btn-primary" onclick="generarPlantillaSolo()">1. Generar</button>
+                        <button class="btn btn-secondary" onclick="copiarTextoElemento('outputPlantilla')">2. Copiar</button>
+                        <button class="btn btn-success" onclick="guardarGestionEnBD()">3. Guardar</button>
+                        <button class="btn btn-gold" onclick="abrirFormsAutocompletado()">4. Forms</button>
                     </div>
 
-                <!-- COLUMNA 3: BLOC DE NOTAS DIARIO -->
+                    <!-- CASILLA 1: PLANTILLA PRINCIPAL / FUERA DE TOA -->
+                    <div class="form-group" style="margin-top: 10px;">
+                        <label id="lbl-plantilla-1">Plantilla Generada</label>
+                        <textarea id="outputPlantilla" rows="8" placeholder="La plantilla generada aparecerá aquí..."></textarea>
+                    </div>
+
+                    <!-- CASILLA 2: SOLO VISIBLE EN FUERA DE TOA PARA REAGENDAMIENTO -->
+                    <div id="bloque-fuera-toa-2" style="display: none; margin-top: 8px;">
+                        <div class="flex-between" style="margin-bottom: 4px;">
+                            <label style="font-weight: 700; font-size: 0.82rem;">Plantilla 2: Reagendamiento en Campo</label>
+                            <button class="btn btn-sm btn-secondary" onclick="copiarTextoElemento('outputPlantillaReproFTOA')">Copiar Reagendamiento</button>
+                        </div>
+                        <textarea id="outputPlantillaReproFTOA" rows="6" placeholder="Plantilla de reagendamiento Fuera de TOA..."></textarea>
+                    </div>
+                </section>
+
+                <!-- COLUMNA 3: HISTORIAL DEL ASESOR (HOY O DÍAS PASADOS) -->
                 <section class="card">
                     <div class="card-header flex-between">
-                        <h3>3. Registro Diario</h3>
+                        <h3>3. Mi Historial</h3>
                         <span id="contador-bloc" class="badge-count">Total: 0</span>
                     </div>
-                    <div id="lista-bloc" class="bloc-container">
-                        <p class="empty-msg">Aún no hay gestiones registradas hoy.</p>
+                    <div class="form-group" style="margin-bottom: 8px;">
+                        <label>Consultar Fecha:</label>
+                        <input type="date" id="adp-filtro-fecha-historial" onchange="cargarDatosPersonalesADP()">
                     </div>
-                    <button class="btn btn-dark btn-block" id="btnExportarBloc" onclick="exportarBlocTXT()">📥 Exportar Bloc (.txt)</button>
+                    <div id="lista-bloc" class="bloc-container">
+                        <p class="empty-msg">Aún no hay gestiones registradas en esta fecha.</p>
+                    </div>
+                    <button class="btn btn-dark btn-block" onclick="exportarBlocTXT()">📥 Exportar Historial (.txt)</button>
                 </section>
             </div>
         </main>
@@ -283,7 +305,7 @@
             <section class="card">
                 <div class="admin-toolbar">
                     <div>
-                        <h2>Panel Gerencial de Productividad y Contactabilidad</h2>
+                        <h2>Panel Gerencial en Tiempo Real <span id="badge-realtime" class="role-pill" style="background:#15803d; color:#fff;">🟢 EN VIVO</span></h2>
                         <p class="muted-text">Regla KPI: &lt; 60 Rendimiento Bajo • &gt; 61 Rendimiento Medio • &ge; 85 Cumple la Meta (150m FT / 90m PT)</p>
                     </div>
                     <div class="admin-filters">
@@ -296,11 +318,11 @@
                             <option value="Repro. Automatica">Repro. Automatica</option>
                         </select>
                         <select id="admin-modo-filtro" onchange="cambiarModoFiltroAdmin()">
-                            <option value="todo" selected>Todo el Historial</option>
-                            <option value="dia">Por Día Específico</option>
+                            <option value="dia" selected>Hoy / Día Específico</option>
                             <option value="mes">Consolidado Mensual</option>
+                            <option value="todo">Todo el Historial</option>
                         </select>
-                        <input type="date" id="admin-filtro-fecha" style="display: none;" onchange="cargarDashboardSupervisor()">
+                        <input type="date" id="admin-filtro-fecha" onchange="cargarDashboardSupervisor()">
                         <input type="month" id="admin-filtro-mes" style="display: none;" onchange="cargarDashboardSupervisor()">
                         <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
                         <button class="btn btn-success" onclick="exportarReporteAdminCSV()">📊 Exportar CSV</button>
@@ -366,7 +388,31 @@
         </main>
     </div>
 
+    <!-- MODAL FLOTANTE: FORMATO PARA HABILITAR FRANJA -->
+    <div id="modal-habilitar-franja" class="auth-wrapper" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9999;">
+        <div class="auth-card" style="max-width: 480px;">
+            <div class="card-header flex-between">
+                <h3>📅 Formato para Habilitar Franja</h3>
+                <button class="btn btn-sm btn-danger" onclick="cerrarModalFranja()">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Supervisor / Jefe a Cargo (Editable)</label>
+                <input type="text" id="inputSupCargo" placeholder="Escribe el nombre del jefe a cargo..." oninput="actualizarFormatoHabilitarFranja()">
+            </div>
+            <textarea id="outputHabilitarFranja" rows="7" readonly style="margin-bottom: 10px;"></textarea>
+            <div class="btn-row">
+                <button class="btn btn-primary" onclick="actualizarFormatoHabilitarFranja()">Generar</button>
+                <button class="btn btn-success" onclick="copiarTextoElemento('outputHabilitarFranja')">Copiar Formato</button>
+                <button class="btn btn-secondary" onclick="cerrarModalFranja()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast"></div>
-    <script src="script.js?v=5"></script>
+
+    <!-- SCRIPTS MODULARES -->
+    <script src="speeches.js?v=1"></script>
+    <script src="adp.js?v=1"></script>
+    <script src="admin.js?v=1"></script>
 </body>
 </html>
