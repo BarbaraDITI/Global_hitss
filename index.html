@@ -246,26 +246,25 @@
         </main>
 
         <!-- VISTA SUPERVISOR (ADMIN) -->
-        <!-- VISTA SUPERVISOR (ADMIN) -->
-<main id="vista-admin" class="container" style="display: none;">
-    <section class="kpi-grid">
-        <div class="kpi-card">
-            <span class="kpi-title">TOTAL GESTIONES MESA</span>
-            <strong class="kpi-value" id="kpi-global-sots">0</strong>
-        </div>
-        <div class="kpi-card">
-            <span class="kpi-title">EFECTIVIDAD / CONTACTABILIDAD</span>
-            <strong class="kpi-value" id="kpi-global-efectividad">0% / 0%</strong>
-        </div>
-        <div class="kpi-card">
-            <span class="kpi-title">CUMPLIMIENTO META</span>
-            <strong class="kpi-value" id="kpi-global-cumplen">0 Meta / 0 Medio</strong>
-        </div>
-        <div class="kpi-card">
-            <span class="kpi-title">TIEMPO HABLADO PROMEDIO</span>
-            <strong class="kpi-value" id="kpi-global-cadencia">0 min prom.</strong>
-        </div>
-    </section>
+        <main id="vista-admin" class="container" style="display: none;">
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-title">TOTAL GESTIONES MESA</span>
+                    <strong class="kpi-value" id="kpi-global-sots">0</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">EFECTIVIDAD / CONTACTABILIDAD</span>
+                <strong class="kpi-value" id="kpi-global-efectividad">0% / 0%</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">CUMPLIMIENTO META</span>
+                <strong class="kpi-value" id="kpi-global-cumplen">0 Meta / 0 Medio</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-title">TIEMPO HABLADO PROMEDIO</span>
+                <strong class="kpi-value" id="kpi-global-cadencia">0 min prom.</strong>
+            </div>
+        </section>
 
     <div class="panel" style="margin-bottom: 16px;">
         <div class="flex-between" style="flex-wrap: wrap; gap: 10px;">
@@ -286,6 +285,8 @@
                 </select>
                 <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
                 <button class="btn btn-success" onclick="exportarReporteAdminCSV()">📊 Exportar CSV</button>
+                <input type="file" id="input-importar-csv" accept=".csv" style="display:none;" onchange="importarCSVForms(event)">
+                <button class="btn btn-warning" onclick="document.getElementById('input-importar-csv').click()">📥 Importar CSV</button>
             </div>
         </div>
     </div>
