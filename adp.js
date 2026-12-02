@@ -1423,4 +1423,113 @@ async function guardarGestionEnBD() {
         enviado_forms: true
     }]);
 
-    horaInicioActividad = new
+    horaInicioActividad = new Date().toISOString();
+    if (error) return mostrarToast("❌ Error al guardar: " + error.message);
+
+    mostrarToast("💾 Gestión guardada en BD");
+    document.getElementById('adp-filtro-fecha-historial').value = obtenerFechaLima();
+    cargarDatosPersonalesADP();
+}
+
+function abrirFormsAutocompletado() {
+    window.open(URL_FORMS_PRELLENADA || URL_MICROSOFT_FORMS, '_blank');
+}
+
+function actualizarFormatoHabilitarFranja() {
+    const c = obtenerClienteData();
+    const sup = v('inputSupCargo') || "SUPERVISOR EN TURNO";
+    document.getElementById('outputHabilitarFranja').value =
+        `MESA MULTISKILL HITSS - FORMATO PARA HABILITAR FRANJA\n📥 SOT: ${c.sot}\n🪚 PLANO: ${planoExtraido}\n📅 FECHA Y FRANJA: ${obtenerFechaYFranjaFormateada()}\n📧 Motivo: SIN FRANJAS DISPONIBLES\n🚨 Sup acargo: ${sup}`;
+}
+
+function limpiarColumnas1y2() {
+    ['rawInput', 'pvSOT', 'pvTel', 'pvCliente', 'pvContrata', 'outputPlantilla', 'outputPlantillaReproFTOA'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+    });
+    planoExtraido = subTipoExtraido = codClienteExtraido = direccionExtraida = distritoExtraido = "S/N";
+    mostrarToast("🧹 Campos limpiados");
+}
+
+// ============================================================================
+// HISTORIAL DEL ASESOR
+// ============================================================================
+function calcularMinutosHablados(lista) {
+    return lista.reduce((total, g) => {
+        if (g.hora_inicio && g.hora_finalizacion) {
+            const diff = (new Date(g.hora_finalizacion) - new Date(g.hora_inicio)) / 60000;
+            if (diff > 0.2 && diff <= 25) return total + diff;
+        }
+        return total + (g.gestion === 'NO CONTESTA' ? 0.8 : 2.3);
+    }, 0);
+}
+
+async function cargarDatosPersonalesADP() {
+    const fechaConsulta = document.getElementById('adp-filtro-fecha-historial')?.value || obtenerFechaLima();
+    const { data: todasFecha, error } = await supabaseClient
+        .from('gestiones_sot').select('*').eq('fecha_gestion', fechaConsulta).order('hora_finalizacion', { ascending: true });
+
+    if (error) return console.error(error);
+
+    gestionesDelDiaLocal = todasFecha.filter(g => g.usuario_e === usuarioActivo.codigo_e);
+    const totalMio = gestionesDelDiaLocal.length;
+    const estadoRend = evaluarEstadoRendimiento(totalMio, 1);
+    const metaTiempo = METAS_TIEMPO_HABLADO[usuarioActivo.modalidad] || 150;
+    const minHablados = Math.round(calcularMinutosHablados(gestionesDelDiaLocal));
+
+    const conteo = {};
+    todasFecha.forEach(g => { conteo[g.usuario_e] = (conteo[g.usuario_e] || 0) + 1; });
+    const ranking = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+    const pos = ranking.findIndex(i => i[0] === usuarioActivo.codigo_e) + 1;
+
+    document.getElementById('adp-avance-hoy').innerText = `${totalMio} / 85 SOTs`;
+    const elEstado = document.getElementById('adp-estado-rendimiento');
+    elEstado.innerText = estadoRend.texto;
+    elEstado.style.color = estadoRend.color;
+    document.getElementById('adp-tiempo-hablado').innerText = `${minHablados} / ${metaTiempo} min`;
+    document.getElementById('adp-ranking').innerText = pos > 0 ? `Puesto #${pos} de ${ranking.length}` : 'Sin ranking';
+
+    const contenedorBloc = document.getElementById('lista-bloc');
+    document.getElementById('contador-bloc').innerText = `Total: ${totalMio}`;
+
+    if (totalMio === 0) {
+        contenedorBloc.innerHTML = `<p class="empty-msg">No hay gestiones registradas el ${fechaConsulta}.</p>`;
+        return;
+    }
+
+    contenedorBloc.innerHTML = gestionesDelDiaLocal.map((g, idx) => {
+        const hora = new Date(g.hora_finalizacion).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="bloc-item"><strong>${idx + 1}. SOT: ${g.sot}</strong> [${hora}] • ${g.franja}\nEstado: <strong>${g.gestion}</strong> (${g.sot_gestionada_manual})\nMotivo: ${g.submotivo}\n************************************</div>`;
+    }).join('');
+}
+
+function exportarBlocTXT() {
+    if (!gestionesDelDiaLocal.length) return mostrarToast("⚠️ No hay registros");
+    const fecha = document.getElementById('adp-filtro-fecha-historial').value;
+    let txt = `REPORTE MESA MULTISKILL HITSS\nASESOR: ${usuarioActivo.nombre_completo} (${usuarioActivo.codigo_e})\nFECHA: ${fecha}\n====================================\n\n`;
+    gestionesDelDiaLocal.forEach((g, i) => {
+        txt += `${i + 1}. SOT: ${g.sot} | ${g.gestion} | ${g.franja} | ${g.departamento} | Cola: ${g.sot_gestionada_manual}\nMotivo: ${g.submotivo}\n************************************\n`;
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+    a.download = `Historial_${usuarioActivo.codigo_e}_${fecha}.txt`;
+    a.click();
+}
+
+function copiarTextoElemento(id) {
+    const el = document.getElementById(id);
+    if (!el || !el.value) return mostrarToast("⚠️ No hay texto para copiar");
+    navigator.clipboard.writeText(el.value);
+    mostrarToast("📋 Copiado al portapapeles");
+}
+
+function alternarTema() {
+    document.body.classList.toggle('dark-mode');
+    document.getElementById('btn-tema').innerText = document.body.classList.contains('dark-mode') ? '☀️ Claro' : '🌙 Oscuro';
+}
+
+function mostrarToast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+}
