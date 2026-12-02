@@ -53,13 +53,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (document.getElementById('adp-filtro-fecha-historial')) document.getElementById('adp-filtro-fecha-historial').value = hoy;
     if (document.getElementById('admin-filtro-fecha')) document.getElementById('admin-filtro-fecha').value = hoy;
-    if (document.getElementById('admin-filtro-mes')) document.getElementById('admin-filtro-mes').value = hoy.slice(0, 7);
 
     document.getElementById('input-codigo-e')?.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); verificarCodigoE(); }
     });
 
-    // Iniciar ventanas flotantes ocultas por defecto (se abren con su botón superior)
     ['win-habilitar-franja', 'win-teleprompter', 'win-biblioteca-speech'].forEach(id => {
         cerrarVentanaFlotante(id);
     });
@@ -79,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// SISTEMA DE VENTANAS FLOTANTES CON LÍMITES DE PANTALLA Y VENTANA EXTERNA
+// SISTEMA DE VENTANAS FLOTANTES CON LÍMITES Y VENTANA EXTERNA (ALWAYS ON TOP)
 // ============================================================================
 function habilitarArrastreVentana(winId, headerId) {
     const win = document.getElementById(winId);
@@ -100,7 +98,6 @@ function habilitarArrastreVentana(winId, headerId) {
             pos3 = ev.clientX;
             pos4 = ev.clientY;
 
-            // Limitar coordenadas para que NUNCA se salga de la pantalla
             const maxLeft = Math.max(10, window.innerWidth - win.offsetWidth - 10);
             const maxTop = Math.max(10, window.innerHeight - 60);
             const nuevoTop = Math.min(maxTop, Math.max(10, win.offsetTop - pos2));
@@ -119,9 +116,8 @@ function abrirVentanaFlotante(winId) {
     if (!win) return;
     win.classList.remove('oculto');
     win.style.display = 'flex';
-    // Reposicionar dentro del área visible por si la pantalla se redimensionó
-    win.style.left = '16px';
-    win.style.top = '72px';
+    win.style.left = '20px';
+    win.style.top = '75px';
     win.style.right = 'auto';
     win.style.bottom = 'auto';
 
@@ -179,11 +175,11 @@ async function sacarVentanaFueraDePantalla(winId, titulo) {
             pipWindow.addEventListener('pagehide', () => {
                 pipWindowActiva = null;
                 winElement.style.position = 'fixed';
-                winElement.style.width = '440px';
+                winElement.style.width = '450px';
                 winElement.style.height = 'auto';
                 winElement.style.maxWidth = 'calc(100vw - 24px)';
-                winElement.style.top = '72px';
-                winElement.style.left = '16px';
+                winElement.style.top = '75px';
+                winElement.style.left = '20px';
                 document.body.append(winElement);
                 cerrarVentanaFlotante(winId);
             });
@@ -276,8 +272,7 @@ function mostrarInterfazPorRol(user) {
         ['btn-abrir-modal-franja', 'btn-abrir-teleprompter', 'btn-abrir-biblioteca'].forEach(id => {
             document.getElementById(id).style.display = 'none';
         });
-        iniciarRealtimeSupervisor();
-        cargarDashboardSupervisor();
+        if (typeof cargarDashboardSupervisor === 'function') cargarDashboardSupervisor();
     } else {
         document.getElementById('vista-adp').style.display = 'block';
         document.getElementById('vista-admin').style.display = 'none';
@@ -537,7 +532,6 @@ function alternarEscuchaSpeech() {
 
         document.getElementById('teleprompter-transcripcion').innerText = `"${texto}"`;
 
-        // Detectar objeciones
         if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero')) {
             mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
         } else if (texto.includes('migración') || texto.includes('cambiar equipo')) {
@@ -550,12 +544,11 @@ function alternarEscuchaSpeech() {
             mostrarAlertaRebate('4.5_REB_REPETIDOR');
         }
 
-        // SOLO avanzar cuando el asesor termina la frase (isFinal) + 2 segundos
         if (resultado.isFinal) {
             const sel = document.getElementById('select-speech-guion');
             const config = SPEECH_PASOS_CONFIG[sel.value];
             if (config && config.pasos[pasoSpeechActual]) {
-                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || config.pasos[pasoSpeechActual].dispara || [];
+                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || [];
                 if (disparadoresFinales.some(palabra => texto.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
                     clearTimeout(temporizadorAvance);
                     temporizadorAvance = setTimeout(() => {
