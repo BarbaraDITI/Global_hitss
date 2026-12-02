@@ -98,6 +98,22 @@ const URL_FORMS_PRELLENADA = "";
 
 const METAS_TIEMPO_HABLADO = { 'Full Time': 150, 'Part Time': 90 };
 
+// Diccionario de palabras clave que validan conversación productiva real de gestión
+const PALABRAS_CLAVE_PRODUCTIVAS = [
+    "claro", "programación", "programacion", "comunico", "buenas", "buenos",
+    "confirma", "confirmar", "disponibilidad", "visita", "técnico", "tecnico",
+    "franja", "horario", "mañana", "tarde", "instalación", "instalacion",
+    "migración", "migracion", "solicitud", "dirección", "direccion", "distrito",
+    "paquete", "internet", "velocidad", "repetidor", "decodificador", "cable",
+    "telefonía", "telefonia", "liga", "televisor", "fibra", "coaxial",
+    "reprogramar", "reprogramación", "reprogramacion", "agendada", "agendar",
+    "rechazo", "rechazamos", "motivo", "cancelar", "desea", "servicio",
+    "validación", "validacion", "validar", "grabada", "dni", "apellidos",
+    "conforme", "funcionamiento", "cobertura", "promoción", "promocion",
+    "gracias", "buen día", "buen dia", "atención", "atencion", "disculpas",
+    "sot", "titular", "domicilio", "mayor de edad"
+];
+
 let usuarioActivo = null;
 let usuarioTemporal = null;
 let gestionesDelDiaLocal = [];
@@ -110,6 +126,12 @@ let ventanasExternasAbiertas = {};
 let parrafoActivoSpeech = 0;
 let reconocimientoVoz = null;
 let escuchandoVoz = false;
+
+// Variables de control de tiempo productivo hablado en la SOT actual
+let segundosHabladosSotActual = 0;
+let inicioTramoProductivoMs = null;
+let ultimoPulsoProductivoMs = null;
+let timerVerificacionVoz = null;
 
 let planoExtraido = "S/N";
 let subTipoExtraido = "S/N";
@@ -254,7 +276,7 @@ function sincronizarVentanaExterna(winId) {
     const doc = popup.document;
     doc.open();
     doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + headerTitle + '</title>');
-    doc.write('<link rel="stylesheet" href="styles.css?v=9000">');
+    doc.write('<link rel="stylesheet" href="styles.css?v=9950">');
     doc.write('<style>body{margin:0;padding:0;background:#fff;}.ext-header{background:linear-gradient(135deg,#14532d 0%,#166534 100%);color:#fff;padding:10px 14px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #d97706;position:sticky;top:0;z-index:10;}.ext-body{padding:12px;}</style>');
     doc.write('</head><body>');
     doc.write('<div class="ext-header"><span>' + headerTitle + '</span><button class="btn btn-sm btn-danger" onclick="window.close()">✕ Cerrar</button></div>');
@@ -465,7 +487,9 @@ function procesarTextoTOA() {
     const text = document.getElementById('rawInput').value;
     if (!text.trim()) return mostrarToast("⚠️ Pega el texto extraído de TOA");
 
+    // Reiniciar reloj de actividad y cronómetro hablado productivo para esta nueva SOT
     horaInicioActividad = new Date().toISOString();
+    reiniciarContadorVozSot();
 
     const sotMatch = text.match(/(?:SOT|Nro SOT|N° SOT|Orden)\s*[:\t\r\n]+\s*(\d+)/i) || text.match(/\b\d{8,9}\b/);
     const telMatch = text.match(/(?:Telefono|Teléfono|Contacto|Movil|Celular|Telefonos|telefonosiac)\s*[:\t\r\n]+\s*(\d{7,9})/i) || text.match(/\b9\d{8}\b/);
@@ -529,7 +553,78 @@ function procesarTextoTOA() {
     reiniciarSeguimientoSpeech();
     sincronizarVentanaExterna('win-teleprompter');
     sincronizarVentanaExterna('win-habilitar-franja');
-    mostrarToast("✅ Datos extraídos y actualizados en el Speech");
+    mostrarToast("✅ Datos extraídos y cronómetro de voz reiniciado");
+}
+
+// ============================================================================
+// CONTROL DE TIEMPO HABLADO PRODUCTIVO (POR VOZ + PALABRAS CLAVE)
+// ============================================================================
+function cerrarTramoProductivoActivo() {
+    if (inicioTramoProductivoMs && ultimoPulsoProductivoMs) {
+        // Suma la duración real del tramo hablado + hasta 4 seg de respuesta del cliente
+        const duracionTramo = (ultimoPulsoProductivoMs - inicioTramoProductivoMs) / 1000 + 4;
+        segundosHabladosSotActual += Math.max(2, Math.round(duracionTramo));
+    }
+    inicioTramoProductivoMs = null;
+    ultimoPulsoProductivoMs = null;
+}
+
+function reiniciarContadorVozSot() {
+    inicioTramoProductivoMs = null;
+    ultimoPulsoProductivoMs = null;
+    segundosHabladosSotActual = 0;
+    actualizarIndicadorTiempoVozUI(false);
+}
+
+function obtenerSegundosProductivosSotActual() {
+    let total = segundosHabladosSotActual;
+    if (inicioTramoProductivoMs && ultimoPulsoProductivoMs) {
+        const abierto = (Date.now() - inicioTramoProductivoMs) / 1000;
+        if (abierto <= 12) total += Math.round(abierto);
+        else total += Math.round((ultimoPulsoProductivoMs - inicioTramoProductivoMs) / 1000 + 4);
+    }
+    return Math.min(1500, total); // Tope de seguridad 25 min por SOT
+}
+
+function esFraseDeGestionProductiva(texto) {
+    if (!texto || texto.length < 3) return false;
+    const c = obtenerClienteData();
+    // También valida si dice el apellido/nombre del cliente o el distrito de la SOT
+    const palabrasCliente = (c.cliente || '').toLowerCase().split(/\s+/).filter(w => w.length >= 4 && w !== 's/n');
+    const palabrasDistrito = (distritoExtraido || '').toLowerCase().split(/\s+/).filter(w => w.length >= 4 && w !== 's/n');
+
+    return PALABRAS_CLAVE_PRODUCTIVAS.some(kw => texto.includes(kw)) ||
+           palabrasCliente.some(w => texto.includes(w)) ||
+           palabrasDistrito.some(w => texto.includes(w));
+}
+
+function registrarPulsoVozProductivo(texto) {
+    const ahora = Date.now();
+    if (esFraseDeGestionProductiva(texto)) {
+        if (!inicioTramoProductivoMs) {
+            inicioTramoProductivoMs = ahora;
+        }
+        ultimoPulsoProductivoMs = ahora;
+        actualizarIndicadorTiempoVozUI(true);
+    } else if (inicioTramoProductivoMs && (ahora - ultimoPulsoProductivoMs > 8000)) {
+        // Si lleva más de 8 segundos hablando temas ajenos a la gestión, cierra el tramo productivo
+        cerrarTramoProductivoActivo();
+        actualizarIndicadorTiempoVozUI(false);
+    }
+}
+
+function actualizarIndicadorTiempoVozUI(activo) {
+    const segs = obtenerSegundosProductivosSotActual();
+    const min = Math.floor(segs / 60);
+    const sec = String(segs % 60).padStart(2, '0');
+    const boxTrans = document.getElementById('teleprompter-transcripcion');
+    if (boxTrans && escuchandoVoz) {
+        const estadoTag = activo
+            ? `<span style="background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:4px;">● SUMANDO (${min}:${sec})</span>`
+            : `<span style="background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px;">⏸ PAUSA/CHARLA (${min}:${sec})</span>`;
+        const textoPrevio = boxTrans.getAttribute('data-ultima-frase') || 'Escuchando llamada...';
+        boxTrans.innerHTML = `${estadoTag} <span>🎙️ "${textoPrevio}"</span>`;
+    }
 }
 
 // ============================================================================
@@ -651,6 +746,8 @@ async function alternarEscuchaSpeech() {
 
     if (escuchandoVoz && reconocimientoVoz) {
         escuchandoVoz = false;
+        cerrarTramoProductivoActivo();
+        clearInterval(timerVerificacionVoz);
         try { reconocimientoVoz.stop(); } catch (e) {}
         if (btn) btn.innerText = "🎤 Iniciar Voz";
         if (badgeMic) badgeMic.style.display = 'none';
@@ -677,8 +774,20 @@ async function alternarEscuchaSpeech() {
         escuchandoVoz = true;
         if (btn) btn.innerText = "⏹️ Detener";
         if (badgeMic) badgeMic.style.display = 'inline-block';
+
+        // Verifica cada 2 segundos si hubo silencio mayor a 8 seg para pausar el conteo productivo
+        clearInterval(timerVerificacionVoz);
+        timerVerificacionVoz = setInterval(() => {
+            if (inicioTramoProductivoMs && ultimoPulsoProductivoMs && (Date.now() - ultimoPulsoProductivoMs > 8000)) {
+                cerrarTramoProductivoActivo();
+                actualizarIndicadorTiempoVozUI(false);
+            } else if (inicioTramoProductivoMs) {
+                actualizarIndicadorTiempoVozUI(true);
+            }
+        }, 2000);
+
         sincronizarVentanaExterna('win-teleprompter');
-        mostrarToast("🎙️ Escuchando en vivo");
+        mostrarToast("🎙️ Escuchando gestión en vivo");
     };
 
     reconocimientoVoz.onerror = (event) => {
@@ -694,7 +803,10 @@ async function alternarEscuchaSpeech() {
         const texto = resultado[0].transcript.toLowerCase().trim();
 
         const boxTrans = document.getElementById('teleprompter-transcripcion');
-        if (boxTrans) boxTrans.innerText = `🎙️ "${texto}"`;
+        if (boxTrans) boxTrans.setAttribute('data-ultima-frase', texto);
+
+        // Evalúa si lo que dice el asesor corresponde a una gestión real
+        registrarPulsoVozProductivo(texto);
 
         if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero') || texto.includes('no vivo')) {
             mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
@@ -1032,6 +1144,10 @@ async function guardarGestionEnBD() {
     const clienteData = obtenerClienteData();
     if (!clienteData.sot || clienteData.sot === 'S/N') return mostrarToast("⚠️ Ingresa la SOT primero");
 
+    // Cierra y captura los segundos productivos hablados antes de guardar
+    cerrarTramoProductivoActivo();
+    const segundosHabladosFinal = obtenerSegundosProductivosSotActual();
+
     const cat = document.getElementById('selectCategoria').value;
     const subcat = document.getElementById('selectSubcategoria').value;
     const colaManual = document.getElementById('cola-manual').value;
@@ -1066,13 +1182,16 @@ async function guardarGestionEnBD() {
         cliente_nombre: clienteData.cliente,
         telefono_cliente: clienteData.telefono,
         contrata: clienteData.contrata,
+        segundos_hablados: segundosHabladosFinal,
         enviado_forms: true
     }]);
 
     horaInicioActividad = new Date().toISOString();
+    reiniciarContadorVozSot();
+
     if (error) return mostrarToast("❌ Error al guardar: " + error.message);
 
-    mostrarToast("💾 Gestión guardada en BD");
+    mostrarToast(`💾 Guardado (${Math.round(segundosHabladosFinal / 60 * 10) / 10} min hablados)`);
     document.getElementById('adp-filtro-fecha-historial').value = obtenerFechaLima();
     cargarDatosPersonalesADP();
 }
@@ -1093,19 +1212,22 @@ function limpiarColumnas1y2() {
         const el = document.getElementById(id); if (el) el.value = '';
     });
     planoExtraido = subTipoExtraido = codClienteExtraido = direccionExtraida = distritoExtraido = "S/N";
-    mostrarToast("🧹 Campos limpiados");
+    reiniciarContadorVozSot();
+    mostrarToast("🧹 Campos y cronómetro limpiados");
 }
 
 // ============================================================================
-// HISTORIAL DEL ASESOR
+// HISTORIAL DEL ASESOR Y CÁLCULO DE MINUTOS PRODUCTIVOS HABLADOS
 // ============================================================================
 function calcularMinutosHablados(lista) {
     return lista.reduce((total, g) => {
-        if (g.hora_inicio && g.hora_finalizacion) {
-            const diff = (new Date(g.hora_finalizacion) - new Date(g.hora_inicio)) / 60000;
-            if (diff > 0.2 && diff <= 25) return total + diff;
+        // 1. Prioridad: tiempo real hablado en gestión capturado por micrófono productivo
+        if (typeof g.segundos_hablados === 'number' && g.segundos_hablados > 0) {
+            return total + (g.segundos_hablados / 60);
         }
-        return total + (g.gestion === 'NO CONTESTA' ? 0.8 : 2.3);
+        // 2. Respaldo para registros históricos del CSV o gestiones sin micrófono activo
+        if (g.gestion === 'NO CONTESTA') return total + 0.3; // Timbrado / buzón corto (~18 seg)
+        return total + 1.8; // Gestión efectiva sin micrófono
     }, 0);
 }
 
@@ -1144,7 +1266,8 @@ async function cargarDatosPersonalesADP() {
 
     contenedorBloc.innerHTML = gestionesDelDiaLocal.map((g, idx) => {
         const hora = new Date(g.hora_finalizacion).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-        return `<div class="bloc-item"><strong>${idx + 1}. SOT: ${g.sot}</strong> [${hora}] • ${g.franja}\nEstado: <strong>${g.gestion}</strong> (${g.sot_gestionada_manual})\nMotivo: ${g.submotivo}\n************************************</div>`;
+        const segTxt = g.segundos_hablados > 0 ? ` • 🎙️ ${Math.floor(g.segundos_hablados / 60)}m ${g.segundos_hablados % 60}s` : '';
+        return `<div class="bloc-item"><strong>${idx + 1}. SOT: ${g.sot}</strong> [${hora}] • ${g.franja}${segTxt}\nEstado: <strong>${g.gestion}</strong> (${g.sot_gestionada_manual})\nMotivo: ${g.submotivo}\n************************************</div>`;
     }).join('');
 }
 
