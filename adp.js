@@ -22,6 +22,7 @@ let modoPredictivo = false;
 let pasoSpeechActual = 0;
 let reconocimientoVoz = null;
 let escuchandoVoz = false;
+let pipWindowActiva = null;
 
 // Variables extraídas de TOA/SGA
 let planoExtraido = "S/N";
@@ -58,7 +59,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Enter') { e.preventDefault(); verificarCodigoE(); }
     });
 
-    // Hacer arrastrables las 3 ventanas flotantes
+    // Iniciar ventanas flotantes ocultas por defecto (se abren con su botón superior)
+    ['win-habilitar-franja', 'win-teleprompter', 'win-biblioteca-speech'].forEach(id => {
+        cerrarVentanaFlotante(id);
+    });
+
     habilitarArrastreVentana('win-habilitar-franja', 'header-win-franja');
     habilitarArrastreVentana('win-teleprompter', 'header-win-teleprompter');
     habilitarArrastreVentana('win-biblioteca-speech', 'header-win-biblioteca');
@@ -74,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// SISTEMA DE VENTANAS FLOTANTES ARRASTRABLES Y EXTERNAS (ALWAYS ON TOP)
+// SISTEMA DE VENTANAS FLOTANTES CON LÍMITES DE PANTALLA Y VENTANA EXTERNA
 // ============================================================================
 function habilitarArrastreVentana(winId, headerId) {
     const win = document.getElementById(winId);
@@ -83,7 +88,7 @@ function habilitarArrastreVentana(winId, headerId) {
 
     let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
     header.onmousedown = (e) => {
-        if (e.target.tagName === 'BUTTON') return;
+        if (e.target.closest('button')) return;
         e.preventDefault();
         pos3 = e.clientX;
         pos4 = e.clientY;
@@ -94,8 +99,15 @@ function habilitarArrastreVentana(winId, headerId) {
             pos2 = pos4 - ev.clientY;
             pos3 = ev.clientX;
             pos4 = ev.clientY;
-            win.style.top = (win.offsetTop - pos2) + "px";
-            win.style.left = (win.offsetLeft - pos1) + "px";
+
+            // Limitar coordenadas para que NUNCA se salga de la pantalla
+            const maxLeft = Math.max(10, window.innerWidth - win.offsetWidth - 10);
+            const maxTop = Math.max(10, window.innerHeight - 60);
+            const nuevoTop = Math.min(maxTop, Math.max(10, win.offsetTop - pos2));
+            const nuevoLeft = Math.min(maxLeft, Math.max(10, win.offsetLeft - pos1));
+
+            win.style.top = nuevoTop + "px";
+            win.style.left = nuevoLeft + "px";
             win.style.right = "auto";
             win.style.bottom = "auto";
         };
@@ -105,7 +117,14 @@ function habilitarArrastreVentana(winId, headerId) {
 function abrirVentanaFlotante(winId) {
     const win = document.getElementById(winId);
     if (!win) return;
+    win.classList.remove('oculto');
     win.style.display = 'flex';
+    // Reposicionar dentro del área visible por si la pantalla se redimensionó
+    win.style.left = '16px';
+    win.style.top = '72px';
+    win.style.right = 'auto';
+    win.style.bottom = 'auto';
+
     if (winId === 'win-habilitar-franja') actualizarFormatoHabilitarFranja();
     if (winId === 'win-teleprompter') renderizarPasoTeleprompter();
     if (winId === 'win-biblioteca-speech') filtrarBibliotecaSpeech('TODOS');
@@ -113,7 +132,9 @@ function abrirVentanaFlotante(winId) {
 
 function cerrarVentanaFlotante(winId) {
     const win = document.getElementById(winId);
-    if (win) win.style.display = 'none';
+    if (!win) return;
+    win.classList.add('oculto');
+    win.style.display = 'none';
 }
 
 async function sacarVentanaFueraDePantalla(winId, titulo) {
@@ -122,10 +143,14 @@ async function sacarVentanaFueraDePantalla(winId, titulo) {
 
     if ('documentPictureInPicture' in window) {
         try {
+            if (pipWindowActiva) {
+                pipWindowActiva.close();
+            }
             const pipWindow = await window.documentPictureInPicture.requestWindow({
-                width: winElement.offsetWidth || 440,
-                height: winElement.offsetHeight || 360
+                width: 460,
+                height: 360
             });
+            pipWindowActiva = pipWindow;
 
             [...document.styleSheets].forEach((styleSheet) => {
                 try {
@@ -141,34 +166,36 @@ async function sacarVentanaFueraDePantalla(winId, titulo) {
                 }
             });
 
+            winElement.classList.remove('oculto');
             winElement.style.position = 'static';
             winElement.style.width = '100%';
             winElement.style.height = '100%';
+            winElement.style.maxWidth = '100%';
+            winElement.style.maxHeight = '100%';
             winElement.style.display = 'flex';
             pipWindow.document.body.style.margin = '0';
             pipWindow.document.body.append(winElement);
 
             pipWindow.addEventListener('pagehide', () => {
+                pipWindowActiva = null;
                 winElement.style.position = 'fixed';
-                winElement.style.width = winId === 'win-teleprompter' ? '450px' : '390px';
+                winElement.style.width = '440px';
                 winElement.style.height = 'auto';
-                winElement.style.bottom = '18px';
-                winElement.style.left = '18px';
+                winElement.style.maxWidth = 'calc(100vw - 24px)';
+                winElement.style.top = '72px';
+                winElement.style.left = '16px';
                 document.body.append(winElement);
+                cerrarVentanaFlotante(winId);
             });
 
-            mostrarToast(`📌 "${titulo}" ahora flota por encima de todas tus ventanas`);
+            mostrarToast(`📌 "${titulo}" fijado encima de todas tus ventanas`);
             return;
         } catch (err) {
             console.warn("PiP no disponible:", err);
         }
     }
 
-    const popup = window.open('', titulo, 'width=450,height=380,top=100,left=100,resizable=yes,scrollbars=yes');
-    if (popup) {
-        popup.document.write(`<html><head><title>${titulo}</title><link rel="stylesheet" href="styles.css"></head><body style="margin:0;padding:10px;">${winElement.innerHTML}</body></html>`);
-        popup.document.close();
-    }
+    mostrarToast("⚠️ Usa Google Chrome o Edge para fijar ventanas fuera del navegador");
 }
 
 // ============================================================================
@@ -258,7 +285,6 @@ function mostrarInterfazPorRol(user) {
             document.getElementById(id).style.display = 'inline-block';
         });
         if (user.area === 'Migraciónes') document.getElementById('cola-manual').value = 'MIGRACIONES';
-        abrirVentanaFlotante('win-teleprompter');
         cargarDatosPersonalesADP();
     }
 }
@@ -399,7 +425,7 @@ function procesarTextoTOA() {
     renderizarCamposDinamicos();
     actualizarFormatoHabilitarFranja();
     reiniciarPasosSpeech();
-    mostrarToast("✅ Datos extraídos • Teleprompter listo");
+    mostrarToast("✅ Datos extraídos correctamente");
 }
 
 // ============================================================================
@@ -511,7 +537,7 @@ function alternarEscuchaSpeech() {
 
         document.getElementById('teleprompter-transcripcion').innerText = `"${texto}"`;
 
-        // 1. Detectar objeciones o intención de rechazo en cualquier momento
+        // Detectar objeciones
         if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero')) {
             mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
         } else if (texto.includes('migración') || texto.includes('cambiar equipo')) {
@@ -524,18 +550,18 @@ function alternarEscuchaSpeech() {
             mostrarAlertaRebate('4.5_REB_REPETIDOR');
         }
 
-        // 2. SOLO avanzar de paso cuando el asesor TERMINÓ la frase (isFinal) + 1.8s de pausa
+        // SOLO avanzar cuando el asesor termina la frase (isFinal) + 2 segundos
         if (resultado.isFinal) {
             const sel = document.getElementById('select-speech-guion');
             const config = SPEECH_PASOS_CONFIG[sel.value];
             if (config && config.pasos[pasoSpeechActual]) {
-                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || [];
+                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || config.pasos[pasoSpeechActual].dispara || [];
                 if (disparadoresFinales.some(palabra => texto.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
                     clearTimeout(temporizadorAvance);
                     temporizadorAvance = setTimeout(() => {
                         pasoSpeechActual++;
                         renderizarPasoTeleprompter();
-                    }, 1800);
+                    }, 2000);
                 }
             }
         }
