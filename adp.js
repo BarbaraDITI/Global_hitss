@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// SISTEMA DE VENTANAS FLOTANTES ARRASTRABLES
+// SISTEMA DE VENTANAS FLOTANTES ARRASTRABLES Y EXTERNAS (ALWAYS ON TOP)
 // ============================================================================
 function habilitarArrastreVentana(winId, headerId) {
     const win = document.getElementById(winId);
@@ -114,6 +114,61 @@ function abrirVentanaFlotante(winId) {
 function cerrarVentanaFlotante(winId) {
     const win = document.getElementById(winId);
     if (win) win.style.display = 'none';
+}
+
+async function sacarVentanaFueraDePantalla(winId, titulo) {
+    const winElement = document.getElementById(winId);
+    if (!winElement) return;
+
+    if ('documentPictureInPicture' in window) {
+        try {
+            const pipWindow = await window.documentPictureInPicture.requestWindow({
+                width: winElement.offsetWidth || 440,
+                height: winElement.offsetHeight || 360
+            });
+
+            [...document.styleSheets].forEach((styleSheet) => {
+                try {
+                    const cssRules = [...styleSheet.cssRules].map((rule) => rule.cssText).join('');
+                    const style = document.createElement('style');
+                    style.textContent = cssRules;
+                    pipWindow.document.head.appendChild(style);
+                } catch (e) {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = styleSheet.href;
+                    pipWindow.document.head.appendChild(link);
+                }
+            });
+
+            winElement.style.position = 'static';
+            winElement.style.width = '100%';
+            winElement.style.height = '100%';
+            winElement.style.display = 'flex';
+            pipWindow.document.body.style.margin = '0';
+            pipWindow.document.body.append(winElement);
+
+            pipWindow.addEventListener('pagehide', () => {
+                winElement.style.position = 'fixed';
+                winElement.style.width = winId === 'win-teleprompter' ? '450px' : '390px';
+                winElement.style.height = 'auto';
+                winElement.style.bottom = '18px';
+                winElement.style.left = '18px';
+                document.body.append(winElement);
+            });
+
+            mostrarToast(`📌 "${titulo}" ahora flota por encima de todas tus ventanas`);
+            return;
+        } catch (err) {
+            console.warn("PiP no disponible:", err);
+        }
+    }
+
+    const popup = window.open('', titulo, 'width=450,height=380,top=100,left=100,resizable=yes,scrollbars=yes');
+    if (popup) {
+        popup.document.write(`<html><head><title>${titulo}</title><link rel="stylesheet" href="styles.css"></head><body style="margin:0;padding:10px;">${winElement.innerHTML}</body></html>`);
+        popup.document.close();
+    }
 }
 
 // ============================================================================
@@ -447,37 +502,47 @@ function alternarEscuchaSpeech() {
     reconocimientoVoz.continuous = true;
     reconocimientoVoz.interimResults = true;
 
-    reconocimientoVoz.onresult = (event) => {
-        const ultimoResultado = event.results[event.results.length - 1][0].transcript.toLowerCase();
-        document.getElementById('teleprompter-transcripcion').innerText = `"${ultimoResultado}"`;
+    let temporizadorAvance = null;
 
-        // 1. Verificar si avanza automáticamente el paso actual
-        const sel = document.getElementById('select-speech-guion');
-        const config = SPEECH_PASOS_CONFIG[sel.value];
-        if (config && config.pasos[pasoSpeechActual]) {
-            const disparadores = config.pasos[pasoSpeechActual].dispara || [];
-            if (disparadores.some(palabra => ultimoResultado.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
-                pasoSpeechActual++;
-                renderizarPasoTeleprompter();
-            }
+    reconocimientoVoz.onresult = (event) => {
+        const ultimoIndice = event.results.length - 1;
+        const resultado = event.results[ultimoIndice];
+        const texto = resultado[0].transcript.toLowerCase().trim();
+
+        document.getElementById('teleprompter-transcripcion').innerText = `"${texto}"`;
+
+        // 1. Detectar objeciones o intención de rechazo en cualquier momento
+        if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero')) {
+            mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
+        } else if (texto.includes('migración') || texto.includes('cambiar equipo')) {
+            mostrarAlertaRebate('4.1_REB_MIGRA');
+        } else if (texto.includes('demora') || texto.includes('tarde') || texto.includes('mucho tiempo')) {
+            mostrarAlertaRebate('4.3_REB_DEMORA_VISITA');
+        } else if (texto.includes('teléfono') || texto.includes('telefonía')) {
+            mostrarAlertaRebate('4.4_REB_TELEFONIA');
+        } else if (texto.includes('repetidor')) {
+            mostrarAlertaRebate('4.5_REB_REPETIDOR');
         }
 
-        // 2. Detectar objeciones o intención de rechazo
-        if (ultimoResultado.includes('no deseo') || ultimoResultado.includes('cancelar') || ultimoResultado.includes('ya no quiero')) {
-            mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
-        } else if (ultimoResultado.includes('migración') || ultimoResultado.includes('cambiar equipo')) {
-            mostrarAlertaRebate('4.1_REB_MIGRA');
-        } else if (ultimoResultado.includes('demora') || ultimoResultado.includes('tarde') || ultimoResultado.includes('mucho tiempo')) {
-            mostrarAlertaRebate('4.3_REB_DEMORA_VISITA');
-        } else if (ultimoResultado.includes('teléfono') || ultimoResultado.includes('telefonía')) {
-            mostrarAlertaRebate('4.4_REB_TELEFONIA');
-        } else if (ultimoResultado.includes('repetidor')) {
-            mostrarAlertaRebate('4.5_REB_REPETIDOR');
+        // 2. SOLO avanzar de paso cuando el asesor TERMINÓ la frase (isFinal) + 1.8s de pausa
+        if (resultado.isFinal) {
+            const sel = document.getElementById('select-speech-guion');
+            const config = SPEECH_PASOS_CONFIG[sel.value];
+            if (config && config.pasos[pasoSpeechActual]) {
+                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || [];
+                if (disparadoresFinales.some(palabra => texto.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
+                    clearTimeout(temporizadorAvance);
+                    temporizadorAvance = setTimeout(() => {
+                        pasoSpeechActual++;
+                        renderizarPasoTeleprompter();
+                    }, 1800);
+                }
+            }
         }
     };
 
     reconocimientoVoz.onend = () => {
-        if (escuchandoVoz) reconocimientoVoz.start(); // Mantener escucha continua
+        if (escuchandoVoz) reconocimientoVoz.start();
     };
 
     reconocimientoVoz.start();
