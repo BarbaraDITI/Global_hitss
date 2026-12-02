@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mesa Multiskill HITSS — Sistema Integral ADP &amp; Supervisión</title>
-    <link rel="stylesheet" href="styles.css?v=4000">
+    <link rel="stylesheet" href="styles.css?v=6000">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -219,12 +219,12 @@
                         <textarea id="outputPlantilla" rows="8" readonly placeholder="La plantilla generada aparecerá aquí..."></textarea>
                     </div>
 
-                    <div id="bloque-fuera-toa-2" style="display:none; margin-top:10px;">
+                    <div id="bloque-fuera-toa-2" style="display:none; margin-top:10px; border-top: 2px dashed #d97706; padding-top:10px;">
                         <div class="flex-between" style="margin-bottom:4px;">
-                            <label style="margin:0;">Plantilla 2: Reprogramación en Campo</label>
-                            <button class="btn btn-sm btn-secondary" onclick="copiarTextoElemento('outputPlantillaReproFTOA')">Copiar Plantilla 2</button>
+                            <label style="margin:0; color:#b45309;">Plantilla 2: Reprogramación en Campo (Separada)</label>
+                            <button class="btn btn-sm btn-secondary" onclick="copiarTextoElemento('outputPlantillaReproFTOA')">📋 Copiar Plantilla 2</button>
                         </div>
-                        <textarea id="outputPlantillaReproFTOA" rows="7" readonly></textarea>
+                        <textarea id="outputPlantillaReproFTOA" rows="7" readonly placeholder="Aquí aparecerá la segunda plantilla separada..."></textarea>
                     </div>
                 </div>
 
@@ -279,7 +279,6 @@
 
             <div id="teleprompter-transcripcion" style="font-size:0.75rem; color:#15803d; font-weight:600; margin-bottom:6px; min-height:16px;"></div>
 
-            <!-- CONTENEDOR DEL SPEECH COMPLETO (NO RECORTA NADA, RESALTA EL PÁRRAFO QUE VAS LEYENDO) -->
             <div class="speech-prompt-box" style="max-height: 360px; overflow-y: auto;" id="caja-scroll-speech">
                 <span id="teleprompter-etiqueta" class="speech-instruction-tag">GUIÓN COMPLETO</span>
                 <div id="teleprompter-contenido" style="margin-top:6px;">Cargando guión completo...</div>
@@ -291,7 +290,6 @@
                 <button class="btn btn-sm btn-success" onclick="moverResaltadoSpeech(1)">Siguiente Párrafo ↓</button>
             </div>
 
-            <!-- CAJA DE REBATES COMPLETOS -->
             <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display:none; max-height: 250px; overflow-y: auto;">
                 <div class="flex-between">
                     <strong style="color:#b91c1c; font-size:0.8rem;">🛡️ Rebates Oficiales Completos:</strong>
@@ -349,9 +347,7 @@
 
     <div id="toast" class="toast"></div>
 
-    <!-- SCRIPTS CON ?v=4000 PARA FORZAR ACTUALIZACIÓN SIN CACHÉ -->
-    <script src="speeches.js?v=4000"></script>
-    <script src="adp.js?v=4000"></script>
-    <script src="admin.js?v=4000"></script>
+    <script src="adp.js?v=6000"></script>
+    <script src="admin.js?v=6000"></script>
 </body>
 </html>
