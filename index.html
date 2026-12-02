@@ -101,7 +101,9 @@
                 <span id="badge-rol-activo" class="role-pill">ADP</span>
             </div>
             <div class="topbar-right">
-                <button class="btn btn-sm btn-gold" id="btn-abrir-modal-franja" onclick="abrirModalFranja()" style="display:none;">📅 Habilitar Franja</button>
+                <button class="btn btn-sm btn-success" id="btn-abrir-teleprompter" onclick="abrirVentanaFlotante('win-teleprompter')" style="display:none;">🎙️ Guía Speech Paso a Paso</button>
+                <button class="btn btn-sm btn-primary" id="btn-abrir-biblioteca" onclick="abrirVentanaFlotante('win-biblioteca-speech')" style="display:none;">📖 Todos los Speeches</button>
+                <button class="btn btn-sm btn-gold" id="btn-abrir-modal-franja" onclick="abrirVentanaFlotante('win-habilitar-franja')" style="display:none;">📅 Habilitar Franja</button>
                 <button class="btn btn-sm btn-outline" onclick="alternarTema()" id="btn-tema">🌙 Oscuro</button>
                 <span id="info-usuario-topbar" class="user-info-text"></span>
                 <button class="btn btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
@@ -134,7 +136,7 @@
             </section>
 
             <div class="grid-3-cols">
-                <!-- COLUMNA 1: MODO MANUAL / PREDICTIVO + ASISTENTE DE SPEECH -->
+                <!-- COLUMNA 1: MODO MANUAL / PREDICTIVO -->
                 <div class="col-stack">
                     <section class="card">
                         <div class="card-header flex-between">
@@ -142,7 +144,6 @@
                             <button class="btn btn-sm btn-gold" id="btn-toggle-modo" onclick="alternarModoOperacion()">Modo: MANUAL</button>
                         </div>
 
-                        <!-- BARRA RÁPIDA MODO PREDICTIVO -->
                         <div id="panel-predictivo" style="display: none; background: rgba(217,119,6,0.12); padding: 8px; border-radius: 6px; margin-bottom: 8px;">
                             <span style="font-size: 0.78rem; font-weight: 700; display:block; margin-bottom: 5px;">⚡ Modo Predictivo Activo (SGA / TOA):</span>
                             <div class="btn-row">
@@ -151,7 +152,7 @@
                             </div>
                         </div>
 
-                        <textarea id="rawInput" rows="4" placeholder="Pega aquí el texto extraído de TOA o SGA..."></textarea>
+                        <textarea id="rawInput" rows="5" placeholder="Pega aquí el texto extraído de TOA o SGA..."></textarea>
                         <div class="btn-row" style="margin-top: 6px;">
                             <button class="btn btn-primary" onclick="procesarTextoTOA()">Procesar Texto</button>
                             <button class="btn btn-secondary" onclick="limpiarColumnas1y2()">Limpiar</button>
@@ -206,22 +207,9 @@
                             <input type="text" id="pvCliente" placeholder="Nombre completo del titular">
                         </div>
                     </section>
-
-                    <!-- ASISTENTE DE SPEECH EN VIVO -->
-                    <section class="card">
-                        <div class="card-header flex-between">
-                            <h3>🎙️ Guía Speech Oficial</h3>
-                            <button class="btn btn-sm btn-danger" id="btn-escucha-voz" onclick="alternarEscuchaSpeech()">🎤 Escuchar</button>
-                        </div>
-                        <div class="form-group">
-                            <select id="select-speech-guion" onchange="actualizarVistaSpeech()"></select>
-                        </div>
-                        <div id="speech-alerta-rebate" style="display:none; background:#fef3c7; color:#92400e; padding:6px 8px; border-radius:5px; font-size:0.78rem; font-weight:700; margin-bottom:6px;"></div>
-                        <textarea id="texto-speech-vivo" rows="8" readonly style="font-size:0.8rem; line-height:1.35;"></textarea>
-                    </section>
                 </div>
 
-                <!-- COLUMNA 2: TIPIFICACIÓN Y PLANTILLAS (CON DOBLE CASILLA FUERA DE TOA) -->
+                <!-- COLUMNA 2: TIPIFICACIÓN Y PLANTILLAS -->
                 <section class="card">
                     <div class="card-header">
                         <h3>2. Registrar Gestión y Plantilla</h3>
@@ -258,7 +246,6 @@
 
                     <div id="contenedorDinamico" style="margin-bottom: 10px;"></div>
 
-                    <!-- BOTONES INDEPENDIENTES -->
                     <div class="btn-row">
                         <button class="btn btn-primary" onclick="generarPlantillaSolo()">1. Generar</button>
                         <button class="btn btn-secondary" onclick="copiarTextoElemento('outputPlantilla')">2. Copiar</button>
@@ -266,13 +253,11 @@
                         <button class="btn btn-gold" onclick="abrirFormsAutocompletado()">4. Forms</button>
                     </div>
 
-                    <!-- CASILLA 1: PLANTILLA PRINCIPAL / FUERA DE TOA -->
                     <div class="form-group" style="margin-top: 10px;">
                         <label id="lbl-plantilla-1">Plantilla Generada</label>
                         <textarea id="outputPlantilla" rows="8" placeholder="La plantilla generada aparecerá aquí..."></textarea>
                     </div>
 
-                    <!-- CASILLA 2: SOLO VISIBLE EN FUERA DE TOA PARA REAGENDAMIENTO -->
                     <div id="bloque-fuera-toa-2" style="display: none; margin-top: 8px;">
                         <div class="flex-between" style="margin-bottom: 4px;">
                             <label style="font-weight: 700; font-size: 0.82rem;">Plantilla 2: Reagendamiento en Campo</label>
@@ -282,7 +267,7 @@
                     </div>
                 </section>
 
-                <!-- COLUMNA 3: HISTORIAL DEL ASESOR (HOY O DÍAS PASADOS) -->
+                <!-- COLUMNA 3: HISTORIAL DEL ASESOR -->
                 <section class="card">
                     <div class="card-header flex-between">
                         <h3>3. Mi Historial</h3>
@@ -388,31 +373,104 @@
         </main>
     </div>
 
-    <!-- MODAL FLOTANTE: FORMATO PARA HABILITAR FRANJA -->
-    <div id="modal-habilitar-franja" class="auth-wrapper" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9999;">
-        <div class="auth-card" style="max-width: 480px;">
-            <div class="card-header flex-between">
-                <h3>📅 Formato para Habilitar Franja</h3>
-                <button class="btn btn-sm btn-danger" onclick="cerrarModalFranja()">✕</button>
+    <!-- ========================================================================
+         VENTANA FLOTANTE 1: HABILITAR FRANJA (ARRASTRABLE Y NO BLOQUEANTE)
+         ======================================================================== -->
+    <div id="win-habilitar-franja" class="floating-win" style="display: none; top: 80px; right: 24px; width: 390px;">
+        <div class="floating-header" id="header-win-franja">
+            <span>📅 Formato para Habilitar Franja</span>
+            <div class="floating-controls">
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-habilitar-franja')" title="Cerrar">✕</button>
             </div>
+        </div>
+        <div class="floating-body">
             <div class="form-group">
                 <label>Supervisor / Jefe a Cargo (Editable)</label>
                 <input type="text" id="inputSupCargo" placeholder="Escribe el nombre del jefe a cargo..." oninput="actualizarFormatoHabilitarFranja()">
             </div>
-            <textarea id="outputHabilitarFranja" rows="7" readonly style="margin-bottom: 10px;"></textarea>
+            <textarea id="outputHabilitarFranja" rows="6" readonly style="margin-bottom: 8px; font-size: 0.82rem;"></textarea>
             <div class="btn-row">
-                <button class="btn btn-primary" onclick="actualizarFormatoHabilitarFranja()">Generar</button>
-                <button class="btn btn-success" onclick="copiarTextoElemento('outputHabilitarFranja')">Copiar Formato</button>
-                <button class="btn btn-secondary" onclick="cerrarModalFranja()">Cerrar</button>
+                <button class="btn btn-sm btn-primary" onclick="actualizarFormatoHabilitarFranja()">Actualizar</button>
+                <button class="btn btn-sm btn-success" onclick="copiarTextoElemento('outputHabilitarFranja')">Copiar Formato</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         VENTANA FLOTANTE 2: TELEPROMPTER SPEECH PASO A PASO (ESQUINA INFERIOR)
+         ======================================================================== -->
+    <div id="win-teleprompter" class="floating-win" style="display: none; bottom: 18px; left: 18px; width: 450px;">
+        <div class="floating-header" id="header-win-teleprompter">
+            <span>🎙️ Asistente Speech en Vivo <span id="badge-mic-estado" class="mic-live-badge" style="display:none;">● ESCUCHANDO</span></span>
+            <div class="floating-controls">
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-teleprompter')" title="Cerrar">✕</button>
+            </div>
+        </div>
+        <div class="floating-body">
+            <div class="flex-between" style="gap: 6px; margin-bottom: 8px;">
+                <select id="select-speech-guion" onchange="reiniciarPasosSpeech()" style="flex:1; font-size:0.8rem;"></select>
+                <button class="btn btn-sm btn-danger" id="btn-escucha-voz" onclick="alternarEscuchaSpeech()">🎤 Iniciar Voz</button>
+            </div>
+
+            <!-- Indicador de progreso de los 4 pasos -->
+            <div class="speech-step-pills" id="teleprompter-pills">
+                <div class="step-pill active">1. Saludo</div>
+                <div class="step-pill">2. Titular</div>
+                <div class="step-pill">3. Validación</div>
+                <div class="step-pill">4. Cierre</div>
+            </div>
+
+            <!-- Tarjeta con indicación activa -->
+            <div class="speech-prompt-box">
+                <span class="speech-instruction-tag" id="teleprompter-etiqueta">1. Preséntate como:</span>
+                <div id="teleprompter-contenido"></div>
+            </div>
+
+            <div class="flex-between">
+                <button class="btn btn-sm btn-secondary" onclick="cambiarPasoSpeech(-1)">← Anterior</button>
+                <span id="teleprompter-transcripcion" style="font-size:0.72rem; color:#64748b; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                <button class="btn btn-sm btn-success" onclick="cambiarPasoSpeech(1)">Siguiente Paso →</button>
+            </div>
+
+            <!-- ALERTA DE OBJECIÓN / REBATE -->
+            <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display: none;">
+                <div class="flex-between">
+                    <strong style="color:#b91c1c; font-size:0.82rem;">⚠️ ¡Uy! El cliente desea rechazar / objeción. Aplica esto:</strong>
+                    <button class="btn btn-sm" style="padding:1px 6px;" onclick="document.getElementById('teleprompter-rebate-box').style.display='none'">✕</button>
+                </div>
+                <div class="rebate-chips" id="rebate-chips-container"></div>
+                <div id="rebate-texto-activo" style="margin-top:6px; font-size:0.82rem; background:#fff; padding:7px; border-radius:6px; color:#1e293b;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         VENTANA FLOTANTE 3: BIBLIOTECA COMPLETA DE SPEECHES
+         ======================================================================== -->
+    <div id="win-biblioteca-speech" class="floating-win" style="display: none; top: 90px; left: 260px; width: 520px; max-height: 75vh;">
+        <div class="floating-header" id="header-win-biblioteca">
+            <span>📖 Biblioteca Oficial: Speech Fija Masiva</span>
+            <div class="floating-controls">
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-biblioteca-speech')" title="Cerrar">✕</button>
+            </div>
+        </div>
+        <div class="floating-body">
+            <div class="btn-row" style="margin-bottom: 8px; flex-wrap: wrap;">
+                <button class="btn btn-sm btn-primary" onclick="filtrarBibliotecaSpeech('TODOS')">Todos</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('1. Programación')">1. Programación</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('2. Seguimiento')">2. Seguimiento</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('3. Validación')">3. Validación</button>
+                <button class="btn btn-sm btn-danger" onclick="filtrarBibliotecaSpeech('4. Rebates')">4. Rebates</button>
+            </div>
+            <div id="contenedor-biblioteca-speeches" style="display:flex; flex-direction:column; gap:10px;"></div>
         </div>
     </div>
 
     <div id="toast" class="toast"></div>
 
     <!-- SCRIPTS MODULARES -->
-    <script src="speeches.js?v=1"></script>
-    <script src="adp.js?v=1"></script>
-    <script src="admin.js?v=1"></script>
+    <script src="speeches.js?v=2"></script>
+    <script src="adp.js?v=2"></script>
+    <script src="admin.js?v=2"></script>
 </body>
 </html>
