@@ -1,5 +1,5 @@
 // ============================================================================
-// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, TELEPROMPTER Y PLANTILLAS
+// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, SPEECH Y PLANTILLAS
 // ============================================================================
 const SUPABASE_URL = 'https://tjflvdvnsxmrkouleoyn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_-1DlkWkPrU2UeogbcApIzQ_NUVR58_4';
@@ -17,12 +17,7 @@ let horaInicioActividad = new Date().toISOString();
 let fechaToaPorDefecto = "";
 let franjaToaPorDefecto = "AM1";
 let modoPredictivo = false;
-
-// Estado Teleprompter y Voz
-let pasoSpeechActual = 0;
-let reconocimientoVoz = null;
-let escuchandoVoz = false;
-let pipWindowActiva = null;
+let ventanasExternasAbiertas = {};
 
 // Variables extraídas de TOA/SGA
 let planoExtraido = "S/N";
@@ -77,164 +72,158 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// SISTEMA DE VENTANAS FLOTANTES CON LÍMITES Y VENTANA EXTERNA (ALWAYS ON TOP)
+// VENTANAS FLOTANTES INTERNAS + VENTANA EXTERNA REAL (SIN CONGELAR EDGE/CHROME)
 // ============================================================================
 function habilitarArrastreVentana(winId, headerId) {
     const win = document.getElementById(winId);
     const header = document.getElementById(headerId);
     if (!win || !header) return;
 
-    let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
-    header.onmousedown = (e) => {
+    header.addEventListener('mousedown', (e) => {
         if (e.target.closest('button')) return;
         e.preventDefault();
-        pos3 = e.clientX;
-        pos4 = e.clientY;
-        document.onmouseup = () => { document.onmouseup = null; document.onmousemove = null; };
-        document.onmousemove = (ev) => {
+        let pos3 = e.clientX;
+        let pos4 = e.clientY;
+
+        const onMouseMove = (ev) => {
             ev.preventDefault();
-            pos1 = pos3 - ev.clientX;
-            pos2 = pos4 - ev.clientY;
+            const pos1 = pos3 - ev.clientX;
+            const pos2 = pos4 - ev.clientY;
             pos3 = ev.clientX;
             pos4 = ev.clientY;
 
             const maxLeft = Math.max(10, window.innerWidth - win.offsetWidth - 10);
             const maxTop = Math.max(10, window.innerHeight - 60);
-            const nuevoTop = Math.min(maxTop, Math.max(10, win.offsetTop - pos2));
-            const nuevoLeft = Math.min(maxLeft, Math.max(10, win.offsetLeft - pos1));
-
-            win.style.top = nuevoTop + "px";
-            win.style.left = nuevoLeft + "px";
+            win.style.top = Math.min(maxTop, Math.max(10, win.offsetTop - pos2)) + "px";
+            win.style.left = Math.min(maxLeft, Math.max(10, win.offsetLeft - pos1)) + "px";
             win.style.right = "auto";
             win.style.bottom = "auto";
         };
-    };
+
+        const onMouseUp = () => {
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+        };
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+    });
 }
 
 function abrirVentanaFlotante(winId) {
-    if (pipWindowActiva) {
-        try { pipWindowActiva.close(); } catch (e) {}
-        pipWindowActiva = null;
-    }
     const win = document.getElementById(winId);
     if (!win) return;
-    if (win.parentElement !== document.body) {
-        document.body.appendChild(win);
-    }
     win.classList.remove('oculto');
-    win.style.position = 'fixed';
     win.style.display = 'flex';
     win.style.left = '20px';
     win.style.top = '75px';
-    win.style.right = 'auto';
-    win.style.bottom = 'auto';
 
     if (winId === 'win-habilitar-franja') actualizarFormatoHabilitarFranja();
-    if (winId === 'win-teleprompter') renderizarPasoTeleprompter();
+    if (winId === 'win-teleprompter') renderizarSpeechCompleto();
     if (winId === 'win-biblioteca-speech') filtrarBibliotecaSpeech('TODOS');
 }
 
 function cerrarVentanaFlotante(winId) {
     const win = document.getElementById(winId);
-    if (pipWindowActiva) {
-        const winEnPip = pipWindowActiva.document.getElementById(winId);
-        if (winEnPip) {
-            document.body.appendChild(winEnPip);
-            try { pipWindowActiva.close(); } catch (e) {}
-            pipWindowActiva = null;
-        }
-    }
     if (win) {
-        if (win.parentElement !== document.body) document.body.appendChild(win);
         win.classList.add('oculto');
         win.style.display = 'none';
     }
 }
 
-async function sacarVentanaFueraDePantalla(winId, titulo) {
+function abrirEnVentanaExterna(winId, titulo) {
+    // Cerramos la flotante interna y abrimos una ventana independiente real de Windows
+    cerrarVentanaFlotante(winId);
+
+    if (winId === 'win-habilitar-franja') actualizarFormatoHabilitarFranja();
+    if (winId === 'win-teleprompter') renderizarSpeechCompleto();
+    if (winId === 'win-biblioteca-speech') filtrarBibliotecaSpeech('TODOS');
+
+    const popup = window.open('', winId, 'width=500,height=520,top=80,left=80,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no');
+    if (!popup) {
+        return alert("⚠️ El navegador bloqueó la ventana emergente. Permite ventanas emergentes en el icono de la barra de direcciones.");
+    }
+
+    ventanasExternasAbiertas[winId] = popup;
+    sincronizarVentanaExterna(winId);
+    mostrarToast(`📌 "${titulo}" abierto fuera del navegador. Puedes minimizar la web principal.`);
+}
+
+function sincronizarVentanaExterna(winId) {
+    const popup = ventanasExternasAbiertas[winId];
+    if (!popup || popup.closed) return;
+
     const winElement = document.getElementById(winId);
     if (!winElement) return;
 
-    // Si ya está flotando afuera en PiP, pulsar 📌 de nuevo la devuelve a la página principal
-    if (pipWindowActiva && pipWindowActiva.document.getElementById(winId)) {
-        try { pipWindowActiva.close(); } catch (e) {}
-        return;
-    }
+    const bodyHtml = winElement.querySelector('.floating-body').innerHTML;
+    const headerTitle = winElement.querySelector('.floating-header span').innerText;
 
-    if ('documentPictureInPicture' in window) {
-        try {
-            if (pipWindowActiva) {
-                pipWindowActiva.close();
-                pipWindowActiva = null;
-            }
-            const pipWindow = await window.documentPictureInPicture.requestWindow({
-                width: 460,
-                height: 360
-            });
-            pipWindowActiva = pipWindow;
-
-            [...document.styleSheets].forEach((styleSheet) => {
-                try {
-                    const cssRules = [...styleSheet.cssRules].map((rule) => rule.cssText).join('');
-                    const style = document.createElement('style');
-                    style.textContent = cssRules;
-                    pipWindow.document.head.appendChild(style);
-                } catch (e) {
-                    const link = document.createElement('link');
-                    link.rel = 'stylesheet';
-                    link.href = styleSheet.href;
-                    pipWindow.document.head.appendChild(link);
+    popup.document.open();
+    popup.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <title>${headerTitle}</title>
+            <link rel="stylesheet" href="styles.css?v=3000">
+            <style>
+                body { margin: 0; padding: 0; background: #ffffff; }
+                .ext-header {
+                    background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+                    color: #fff; padding: 10px 14px; font-weight: 700; font-size: 0.9rem;
+                    display: flex; justify-content: space-between; align-items: center;
+                    border-bottom: 3px solid #d97706; position: sticky; top: 0; z-index: 10;
                 }
-            });
-
-            winElement.classList.remove('oculto');
-            winElement.style.position = 'static';
-            winElement.style.width = '100%';
-            winElement.style.height = '100%';
-            winElement.style.maxWidth = '100%';
-            winElement.style.maxHeight = '100%';
-            winElement.style.display = 'flex';
-            pipWindow.document.body.style.margin = '0';
-            pipWindow.document.body.append(winElement);
-
-            // Re-vincular clics y cambios dentro de la mini-ventana externa
-            pipWindow.document.querySelectorAll('[onclick]').forEach(el => {
-                const code = el.getAttribute('onclick');
-                el.onclick = () => new Function(code).call(window);
-            });
-            pipWindow.document.querySelectorAll('[onchange]').forEach(el => {
-                const code = el.getAttribute('onchange');
-                el.onchange = () => new Function(code).call(window);
-            });
-
-            // Al cerrar/desfijar la ventana externa, devolverla visible y operativa a la web
-            pipWindow.addEventListener('pagehide', () => {
-                pipWindowActiva = null;
-                winElement.classList.remove('oculto');
-                winElement.style.position = 'fixed';
-                winElement.style.display = 'flex';
-                winElement.style.width = winId === 'win-biblioteca-speech' ? '520px' : (winId === 'win-habilitar-franja' ? '400px' : '450px');
-                winElement.style.height = 'auto';
-                winElement.style.maxWidth = 'calc(100vw - 24px)';
-                winElement.style.top = '75px';
-                winElement.style.left = '20px';
-                document.body.appendChild(winElement);
-
-                // Re-vincular botones al regresar al documento principal
-                winElement.querySelectorAll('[onclick]').forEach(el => {
+                .ext-body { padding: 12px; }
+            </style>
+        </head>
+        <body>
+            <div class="ext-header">
+                <span>${headerTitle}</span>
+                <button class="btn btn-sm btn-danger" onclick="window.close()">✕ Cerrar</button>
+            </div>
+            <div class="ext-body">${bodyHtml}</div>
+            <script>
+                // Conectar todos los botones y selects directamente con la ventana principal
+                document.querySelectorAll('[onclick]').forEach(el => {
                     const code = el.getAttribute('onclick');
-                    el.onclick = () => new Function(code).call(window);
+                    if (code !== 'window.close()') {
+                        el.onclick = () => {
+                            window.opener.eval(code);
+                            setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 50);
+                        };
+                    }
                 });
-            });
-
-            mostrarToast(`📌 "${titulo}" fijado encima de todas tus ventanas`);
-            return;
-        } catch (err) {
-            mostrarToast("⚠️ No se pudo abrir ventana externa: " + err.message);
-        }
-    } else {
-        mostrarToast("⚠️ Tu navegador no soporta ventana externa Always-on-Top");
-    }
+                document.querySelectorAll('[onchange]').forEach(el => {
+                    const code = el.getAttribute('onchange');
+                    el.onchange = () => {
+                        const mainEl = window.opener.document.getElementById(el.id);
+                        if (mainEl) mainEl.value = el.value;
+                        window.opener.eval(code);
+                        setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 50);
+                    };
+                });
+                document.querySelectorAll('[oninput]').forEach(el => {
+                    const code = el.getAttribute('oninput');
+                    el.oninput = () => {
+                        const mainEl = window.opener.document.getElementById(el.id);
+                        if (mainEl) mainEl.value = el.value;
+                        window.opener.eval(code);
+                        const mainOut = window.opener.document.getElementById('outputHabilitarFranja');
+                        const extOut = document.getElementById('outputHabilitarFranja');
+                        if (mainOut && extOut) extOut.value = mainOut.value;
+                    };
+                });
+                // Sincronizar valor seleccionado del select de speech si existe
+                const mainSel = window.opener.document.getElementById('select-speech-guion');
+                const extSel = document.getElementById('select-speech-guion');
+                if (mainSel && extSel) extSel.value = mainSel.value;
+            <\/script>
+        </body>
+        </html>
+    `);
+    popup.document.close();
 }
 
 // ============================================================================
@@ -462,12 +451,14 @@ function procesarTextoTOA() {
 
     renderizarCamposDinamicos();
     actualizarFormatoHabilitarFranja();
-    reiniciarPasosSpeech();
-    mostrarToast("✅ Datos extraídos correctamente");
+    renderizarSpeechCompleto();
+    sincronizarVentanaExterna('win-teleprompter');
+    sincronizarVentanaExterna('win-habilitar-franja');
+    mostrarToast("✅ Datos extraídos y actualizados en el Speech");
 }
 
 // ============================================================================
-// TELEPROMPTER FLOTANTE PASO A PASO + DETECTOR DE OBJECIONES/REBATES
+// SPEECH COMPLETO DE INICIO A FIN + REBATES OFICIALES
 // ============================================================================
 function obtenerDatosParaSpeech() {
     const c = obtenerClienteData();
@@ -484,43 +475,20 @@ function obtenerDatosParaSpeech() {
 
 function inicializarSelectorSpeech() {
     const sel = document.getElementById('select-speech-guion');
-    if (!sel || typeof SPEECH_PASOS_CONFIG === 'undefined') return;
-    sel.innerHTML = Object.entries(SPEECH_PASOS_CONFIG)
+    if (!sel || typeof SPEECH_COMPLETOS_CONFIG === 'undefined') return;
+    sel.innerHTML = Object.entries(SPEECH_COMPLETOS_CONFIG)
         .map(([k, v]) => `<option value="${k}">${v.titulo}</option>`).join('');
 }
 
-function reiniciarPasosSpeech() {
-    pasoSpeechActual = 0;
-    const rebateBox = document.getElementById('teleprompter-rebate-box');
-    if (rebateBox) rebateBox.style.display = 'none';
-    renderizarPasoTeleprompter();
-}
-
-function cambiarPasoSpeech(delta) {
+function renderizarSpeechCompleto() {
     const sel = document.getElementById('select-speech-guion');
-    const config = SPEECH_PASOS_CONFIG[sel.value];
-    if (!config) return;
-    pasoSpeechActual = Math.max(0, Math.min(config.pasos.length - 1, pasoSpeechActual + delta));
-    renderizarPasoTeleprompter();
-}
+    if (!sel || !SPEECH_COMPLETOS_CONFIG[sel.value]) return;
 
-function renderizarPasoTeleprompter() {
-    const sel = document.getElementById('select-speech-guion');
-    if (!sel || !SPEECH_PASOS_CONFIG[sel.value]) return;
-
-    const config = SPEECH_PASOS_CONFIG[sel.value];
-    const paso = config.pasos[pasoSpeechActual];
+    const config = SPEECH_COMPLETOS_CONFIG[sel.value];
     const datos = obtenerDatosParaSpeech();
 
-    document.getElementById('teleprompter-etiqueta').innerText = paso.etiqueta;
-    document.getElementById('teleprompter-contenido').innerHTML = paso.texto(datos);
-
-    const pills = document.querySelectorAll('#teleprompter-pills .step-pill');
-    pills.forEach((p, i) => {
-        p.classList.remove('active', 'done');
-        if (i < pasoSpeechActual) p.classList.add('done');
-        if (i === pasoSpeechActual) p.classList.add('active');
-    });
+    document.getElementById('teleprompter-etiqueta').innerText = `${config.categoria} — ${config.titulo}`;
+    document.getElementById('teleprompter-contenido').innerHTML = config.textoCompleto(datos);
 }
 
 function mostrarAlertaRebate(rebateKeyPorDefecto) {
@@ -546,76 +514,8 @@ function seleccionarRebateChip(key) {
     }
 }
 
-function alternarEscuchaSpeech() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) return mostrarToast("⚠️ Usa Google Chrome o Edge para reconocimiento de voz");
-
-    const btn = document.getElementById('btn-escucha-voz');
-    const badgeMic = document.getElementById('badge-mic-estado');
-
-    if (escuchandoVoz && reconocimientoVoz) {
-        reconocimientoVoz.stop();
-        escuchandoVoz = false;
-        btn.innerText = "🎤 Iniciar Voz";
-        badgeMic.style.display = 'none';
-        return;
-    }
-
-    reconocimientoVoz = new SpeechRec();
-    reconocimientoVoz.lang = 'es-PE';
-    reconocimientoVoz.continuous = true;
-    reconocimientoVoz.interimResults = true;
-
-    let temporizadorAvance = null;
-
-    reconocimientoVoz.onresult = (event) => {
-        const ultimoIndice = event.results.length - 1;
-        const resultado = event.results[ultimoIndice];
-        const texto = resultado[0].transcript.toLowerCase().trim();
-
-        document.getElementById('teleprompter-transcripcion').innerText = `"${texto}"`;
-
-        if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero')) {
-            mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
-        } else if (texto.includes('migración') || texto.includes('cambiar equipo')) {
-            mostrarAlertaRebate('4.1_REB_MIGRA');
-        } else if (texto.includes('demora') || texto.includes('tarde') || texto.includes('mucho tiempo')) {
-            mostrarAlertaRebate('4.3_REB_DEMORA_VISITA');
-        } else if (texto.includes('teléfono') || texto.includes('telefonía')) {
-            mostrarAlertaRebate('4.4_REB_TELEFONIA');
-        } else if (texto.includes('repetidor')) {
-            mostrarAlertaRebate('4.5_REB_REPETIDOR');
-        }
-
-        if (resultado.isFinal) {
-            const sel = document.getElementById('select-speech-guion');
-            const config = SPEECH_PASOS_CONFIG[sel.value];
-            if (config && config.pasos[pasoSpeechActual]) {
-                const disparadoresFinales = config.pasos[pasoSpeechActual].disparaFinal || [];
-                if (disparadoresFinales.some(palabra => texto.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
-                    clearTimeout(temporizadorAvance);
-                    temporizadorAvance = setTimeout(() => {
-                        pasoSpeechActual++;
-                        renderizarPasoTeleprompter();
-                    }, 2000);
-                }
-            }
-        }
-    };
-
-    reconocimientoVoz.onend = () => {
-        if (escuchandoVoz) reconocimientoVoz.start();
-    };
-
-    reconocimientoVoz.start();
-    escuchandoVoz = true;
-    btn.innerText = "⏹️ Detener";
-    badgeMic.style.display = 'inline-block';
-    mostrarToast("🎙️ Teleprompter escuchando en vivo");
-}
-
 // ============================================================================
-// BIBLIOTECA FLOTANTE DE TODOS LOS SPEECHES
+// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES (COMPLETOS)
 // ============================================================================
 function filtrarBibliotecaSpeech(categoria) {
     const cont = document.getElementById('contenedor-biblioteca-speeches');
@@ -624,16 +524,15 @@ function filtrarBibliotecaSpeech(categoria) {
     let html = "";
 
     if (categoria === 'TODOS' || categoria !== '4. Rebates') {
-        Object.entries(SPEECH_PASOS_CONFIG).forEach(([key, item]) => {
+        Object.entries(SPEECH_COMPLETOS_CONFIG).forEach(([key, item]) => {
             if (categoria !== 'TODOS' && item.categoria !== categoria) return;
-            const cuerpo = item.pasos.map(p => `<div style="margin-bottom:4px;"><strong>${p.etiqueta}</strong> ${p.texto(datos)}</div>`).join('');
             html += `
                 <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:var(--bg-body, #f8fafc);">
                     <div class="flex-between" style="margin-bottom:6px;">
                         <strong style="color:#15803d;">${item.titulo}</strong>
-                        <button class="btn btn-sm btn-primary" onclick="usarSpeechEnTeleprompter('${key}')">Usar en Guía</button>
+                        <button class="btn btn-sm btn-primary" onclick="usarSpeechEnVentana('${key}')">Abrir este Speech</button>
                     </div>
-                    <div style="font-size:0.8rem; line-height:1.4;">${cuerpo}</div>
+                    <div style="font-size:0.82rem; line-height:1.45;">${item.textoCompleto(datos)}</div>
                 </div>
             `;
         });
@@ -644,7 +543,7 @@ function filtrarBibliotecaSpeech(categoria) {
             html += `
                 <div style="border:1.5px solid #dc2626; border-radius:8px; padding:10px; background:#fef2f2;">
                     <strong style="color:#b91c1c; display:block; margin-bottom:4px;">🛡️ Rebate: ${reb.titulo}</strong>
-                    <div style="font-size:0.8rem; color:#1e293b;">${reb.texto(datos)}</div>
+                    <div style="font-size:0.82rem; color:#1e293b;">${reb.texto(datos)}</div>
                 </div>
             `;
         });
@@ -653,15 +552,15 @@ function filtrarBibliotecaSpeech(categoria) {
     cont.innerHTML = html;
 }
 
-function usarSpeechEnTeleprompter(key) {
+function usarSpeechEnVentana(key) {
     document.getElementById('select-speech-guion').value = key;
-    reiniciarPasosSpeech();
+    renderizarSpeechCompleto();
     abrirVentanaFlotante('win-teleprompter');
-    mostrarToast("✅ Speech cargado en el teleprompter");
+    mostrarToast("✅ Speech cargado");
 }
 
 // ============================================================================
-// CONTROLES DINÁMICOS Y GENERACIÓN DE PLANTILLAS
+// CONTROLES DINÁMICOS Y PLANTILLAS EXACTAS OBLIGATORIAS
 // ============================================================================
 function actualizarSubcategorias() {
     const cat = document.getElementById('selectCategoria').value;
@@ -680,7 +579,7 @@ function actualizarSubcategorias() {
     const mapaSpeech = { CONFIRMA: '1.2_D1', REPROGRAMAR: '2.2_REPRO_MESA', FUERA_TOA: '2.3_REPRO_CAMPO' };
     if (mapaSpeech[cat] && document.getElementById('select-speech-guion')) {
         document.getElementById('select-speech-guion').value = mapaSpeech[cat];
-        reiniciarPasosSpeech();
+        renderizarSpeechCompleto();
     }
 
     renderizarCamposDinamicos();
@@ -754,16 +653,16 @@ function renderizarCamposDinamicos() {
         const opciones = SUBMOTIVOS_RECHAZO[subcat] || [];
         if (subcat === 'RECH_DUPLICIDAD') {
             html += `
-                <div class="form-group"><label>SOT Duplicada Atendida</label><input type="text" id="inputSotDuplicada" placeholder="Ej: 91501234"></div>
+                <div class="form-group"><label>SOT Duplicada Atendida / Referencia</label><input type="text" id="inputSotDuplicada" placeholder="Ej: 91501234"></div>
                 <div class="form-group"><label>ID Llamada</label><input type="text" id="inputIDLlamada" placeholder="Ej: 17909701296"></div>
-                <div class="form-group" style="grid-column: span 2;"><label>Submotivo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Submotivo de Rechazo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
             `;
         } else if (subcat === 'RECH_DIRECCION') {
             html += `
                 <div class="form-group"><label>Persona que Contesta</label><input type="text" id="inputPersonaContesta" value="${clienteData.cliente}"></div>
                 <div class="form-group"><label>ID Llamada</label><input type="text" id="inputIDLlamada" placeholder="Ej: 17909701296"></div>
-                <div class="form-group" style="grid-column: span 2;"><label>Dirección Correcta</label><input type="text" id="inputDireccionCorrecta"></div>
-                <div class="form-group" style="grid-column: span 2;"><label>Submotivo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Dirección Correcta</label><input type="text" id="inputDireccionCorrecta" placeholder="Ingresa la dirección correcta..."></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Submotivo de Rechazo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
             `;
         } else if (subcat === 'RECH_FRAUDE') {
             html += `
@@ -771,12 +670,13 @@ function renderizarCamposDinamicos() {
                 <div class="form-group"><label>ID Llamada</label><input type="text" id="inputIDLlamada"></div>
                 <div class="form-group"><label>Customer ID / DNI</label><input type="text" id="inputCustomerID"></div>
                 <div class="form-group"><label>Autorizado Por</label><input type="text" id="inputAutorizadoPor"></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Submotivo de Rechazo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
             `;
         } else {
             html += `
                 <div class="form-group"><label>Persona que Contesta</label><input type="text" id="inputPersonaContesta" value="${subcat === 'RECH_CONTACTO' ? 'NO RESPONDE / SIN CONTACTO' : clienteData.cliente}"></div>
-                <div class="form-group"><label>ID Llamada</label><input type="text" id="inputIDLlamada"></div>
-                <div class="form-group" style="grid-column: span 2;"><label>Submotivo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
+                <div class="form-group"><label>ID Llamada</label><input type="text" id="inputIDLlamada" placeholder="Ej: 17909701296"></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Submotivo de Rechazo</label><select id="selectSubmotivoRechazo">${opciones.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
             `;
         }
     }
@@ -785,9 +685,9 @@ function renderizarCamposDinamicos() {
     contenedor.innerHTML = html;
 
     const inputFecha = document.getElementById('inputFecha');
-    if (inputFecha) { inputFecha.value = fechaToaPorDefecto || obtenerFechaLima(); inputFecha.addEventListener('change', renderizarPasoTeleprompter); }
+    if (inputFecha) { inputFecha.value = fechaToaPorDefecto || obtenerFechaLima(); inputFecha.addEventListener('change', renderizarSpeechCompleto); }
     const selectFranja = document.getElementById('selectFranja');
-    if (selectFranja) { selectFranja.value = ['AM0','AM1','AM2','PM1','PM2'].includes(franjaToaPorDefecto) ? franjaToaPorDefecto : 'AM1'; selectFranja.addEventListener('change', renderizarPasoTeleprompter); }
+    if (selectFranja) { selectFranja.value = ['AM0','AM1','AM2','PM1','PM2'].includes(franjaToaPorDefecto) ? franjaToaPorDefecto : 'AM1'; selectFranja.addEventListener('change', renderizarSpeechCompleto); }
 }
 
 function v(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
@@ -838,16 +738,34 @@ function generarPlantillaSolo() {
         case 'REPRO_CLARO':
             p = `MESA MULTISKILL HITSS\nREPROGRAMADO EN MESA / REAGENDADO POR CLARO\nMOTIVO DE REPROGRAMACIÓN: CLARO ${motivoDetalle}\nCLIENTE: ${clienteData.cliente}\nTELÉFONO: ${clienteData.telefono}\nNUEVA FECHA Y FRANJA DE VISITA: ${fechaVisita}\nOBSERVACIÓN: ${obs}\nCONTRATA: ${clienteData.contrata}\nREALIZADO POR: ${realizadorCompleto}\nCÓD LLAMADA: ${idLlamada}`;
             break;
-        case 'RECH_FACILIDADES':
-            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: FACILIDADES TÉCNICAS DEL CLIENTE\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+        case 'RECH_NO_DESEA':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: CLIENTE NO DESEA SERVICIO\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
             break;
-        default:
-            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: ${subcat}\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+        case 'RECH_DUPLICIDAD':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nSOT ATENDIDA / DUPLICADA: ${v('inputSotDuplicada') || 'S/N'}\nMOTIVO DEL RECHAZO: POR DUPLICIDAD - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_FACILIDADES':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: POR FACILIDADES TÉCNICAS DEL CLIENTE - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_CONTACTO':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: POR FALTA DE CONTACTO - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_DIRECCION':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nDIRECCIÓN CORRECTA: ${v('inputDireccionCorrecta') || 'S/N'}\nMOTIVO DEL RECHAZO: POR MAL INGRESO DE DIRECCIÓN - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_OFERTA':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: POR MALA OFERTA - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_SISTEMA':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nMOTIVO DEL RECHAZO: POR SOT CON ERRORES DE SISTEMA - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
+            break;
+        case 'RECH_FRAUDE':
+            p = `MESA MULTISKILL HITSS\nRECHAZO EN MESA / CAMPO: RECHAZADO EN MESA\nPERSONA QUE CONTESTA: ${personaContesta}\nNUMERO DE CONTACTO: ${clienteData.telefono}\nCUSTOMER ID / DNI: ${v('inputCustomerID') || 'S/N'}\nAUTORIZADO POR: ${v('inputAutorizadoPor') || 'S/N'}\nMOTIVO DEL RECHAZO: POR POSIBLE FRAUDE - MESA\nSUBMOTIVO DE RECHAZO: ${submotivo}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
             break;
     }
 
     document.getElementById('outputPlantilla').value = p;
-    mostrarToast("✅ Plantilla generada");
+    mostrarToast("✅ Plantilla oficial generada");
 }
 
 async function guardarGestionEnBD() {
