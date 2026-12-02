@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mesa Multiskill HITSS — Sistema Integral ADP &amp; Supervisión</title>
-    <link rel="stylesheet" href="styles.css?v=3000">
+    <link rel="stylesheet" href="styles.css?v=4000">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -83,7 +83,7 @@
                 <span id="badge-rol-activo" class="role-badge">ADP</span>
             </div>
             <div class="topbar-right">
-                <button id="btn-abrir-teleprompter" class="btn btn-sm btn-success" onclick="abrirVentanaFlotante('win-teleprompter')" style="display:none;">🎙️ Speech Completo</button>
+                <button id="btn-abrir-teleprompter" class="btn btn-sm btn-success" onclick="abrirVentanaFlotante('win-teleprompter')" style="display:none;">🎙️ Guía Speech Completo + Voz</button>
                 <button id="btn-abrir-biblioteca" class="btn btn-sm btn-primary" onclick="abrirVentanaFlotante('win-biblioteca-speech')" style="display:none;">📖 Todos los Speeches</button>
                 <button id="btn-abrir-modal-franja" class="btn btn-sm btn-warning" onclick="abrirVentanaFlotante('win-habilitar-franja')" style="display:none;">📅 Habilitar Franja</button>
                 <button class="btn btn-sm btn-outline" onclick="alternarTema()" id="btn-tema">🌙 Oscuro</button>
@@ -260,34 +260,45 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- VENTANA FLOTANTE 1: SPEECH COMPLETO DE INICIO A FIN + REBATES          -->
+    <!-- VENTANA FLOTANTE 1: SPEECH COMPLETO + SEGUIMIENTO POR VOZ EN VIVO      -->
     <!-- ====================================================================== -->
-    <div id="win-teleprompter" class="floating-win oculto" style="width: 480px; top: 75px; left: 20px;">
+    <div id="win-teleprompter" class="floating-win oculto" style="width: 520px; top: 75px; left: 20px;">
         <div class="floating-header" id="header-win-teleprompter">
-            <span>🎙️ Speech Oficial Completo (Inicio a Fin)</span>
+            <span>🎙️ Speech Oficial Completo <span id="badge-mic-estado" class="mic-live-badge" style="display:none;">● ESCUCHANDO</span></span>
             <div class="floating-controls">
                 <button class="floating-btn-icon" onclick="abrirEnVentanaExterna('win-teleprompter', 'Speech Oficial HITSS')" title="Abrir como ventana externa fuera del navegador">📌</button>
                 <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-teleprompter')" title="Cerrar ventana">✕</button>
             </div>
         </div>
-        <div class="floating-body" style="max-height: 75vh;">
+        <div class="floating-body" style="max-height: 78vh;">
             <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <select id="select-speech-guion" onchange="renderizarSpeechCompleto()" style="flex:1;"></select>
+                <select id="select-speech-guion" onchange="reiniciarSeguimientoSpeech()" style="flex:1;"></select>
+                <button id="btn-escucha-voz" class="btn btn-sm btn-primary" onclick="alternarEscuchaSpeech()">🎤 Iniciar Voz</button>
                 <button class="btn btn-sm btn-danger" onclick="mostrarAlertaRebate('4.6_REB_NO_SERVICIO')">🛡️ Rebates</button>
             </div>
 
-            <div class="speech-prompt-box" style="max-height: 340px; overflow-y: auto;">
+            <div id="teleprompter-transcripcion" style="font-size:0.75rem; color:#15803d; font-weight:600; margin-bottom:6px; min-height:16px;"></div>
+
+            <!-- CONTENEDOR DEL SPEECH COMPLETO (NO RECORTA NADA, RESALTA EL PÁRRAFO QUE VAS LEYENDO) -->
+            <div class="speech-prompt-box" style="max-height: 360px; overflow-y: auto;" id="caja-scroll-speech">
                 <span id="teleprompter-etiqueta" class="speech-instruction-tag">GUIÓN COMPLETO</span>
-                <div id="teleprompter-contenido" style="margin-top:6px;">Cargando guión...</div>
+                <div id="teleprompter-contenido" style="margin-top:6px;">Cargando guión completo...</div>
             </div>
 
-            <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display:none;">
+            <div class="flex-between" style="margin-top:6px;">
+                <button class="btn btn-sm btn-secondary" onclick="moverResaltadoSpeech(-1)">↑ Párrafo Anterior</button>
+                <button class="btn btn-sm btn-outline" style="color:#1e293b; border-color:#cbd5e1;" onclick="reiniciarSeguimientoSpeech()">🔄 Reiniciar Lectura</button>
+                <button class="btn btn-sm btn-success" onclick="moverResaltadoSpeech(1)">Siguiente Párrafo ↓</button>
+            </div>
+
+            <!-- CAJA DE REBATES COMPLETOS -->
+            <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display:none; max-height: 250px; overflow-y: auto;">
                 <div class="flex-between">
-                    <strong style="color:#b91c1c; font-size:0.78rem;">🛡️ Rebate Oficial (Haz clic para cambiar):</strong>
-                    <button class="btn btn-sm btn-link" onclick="document.getElementById('teleprompter-rebate-box').style.display='none'">Cerrar Rebate</button>
+                    <strong style="color:#b91c1c; font-size:0.8rem;">🛡️ Rebates Oficiales Completos:</strong>
+                    <button class="btn btn-sm btn-link" onclick="document.getElementById('teleprompter-rebate-box').style.display='none'">Cerrar Rebates</button>
                 </div>
                 <div id="rebate-chips-container" class="rebate-chips"></div>
-                <div id="rebate-texto-activo" style="font-size:0.8rem; margin-top:6px; color:#1e293b;"></div>
+                <div id="rebate-texto-activo" style="font-size:0.82rem; margin-top:8px; color:#1e293b; line-height:1.45;"></div>
             </div>
         </div>
     </div>
@@ -295,23 +306,23 @@
     <!-- ====================================================================== -->
     <!-- VENTANA FLOTANTE 2: BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES           -->
     <!-- ====================================================================== -->
-    <div id="win-biblioteca-speech" class="floating-win oculto" style="width: 540px; top: 85px; left: 40px;">
+    <div id="win-biblioteca-speech" class="floating-win oculto" style="width: 580px; top: 85px; left: 40px;">
         <div class="floating-header" id="header-win-biblioteca">
-            <span>📖 Biblioteca Oficial: Speech Fija Masiva</span>
+            <span>📖 Biblioteca Oficial Completa: Speech Fija Masiva</span>
             <div class="floating-controls">
                 <button class="floating-btn-icon" onclick="abrirEnVentanaExterna('win-biblioteca-speech', 'Biblioteca Speech HITSS')" title="Abrir como ventana externa fuera del navegador">📌</button>
                 <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-biblioteca-speech')" title="Cerrar ventana">✕</button>
             </div>
         </div>
-        <div class="floating-body" style="max-height: 75vh;">
+        <div class="floating-body" style="max-height: 78vh;">
             <div class="btn-group-2" style="margin-bottom:10px;">
                 <button class="btn btn-sm btn-primary" onclick="filtrarBibliotecaSpeech('TODOS')">Todos</button>
-                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('1. Programación')">1. Programación</button>
-                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('2. Seguimiento')">2. Seguimiento</button>
-                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('3. Validación')">3. Validación</button>
-                <button class="btn btn-sm btn-danger" onclick="filtrarBibliotecaSpeech('4. Rebates')">4. Rebates</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('1. Guion de Programación')">1. Programación</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('2. Guion de Seguimiento')">2. Seguimiento</button>
+                <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('3. Speech de Validación')">3. Validación</button>
+                <button class="btn btn-sm btn-danger" onclick="filtrarBibliotecaSpeech('4. Rebates ante un rechazo')">4. Rebates Completos</button>
             </div>
-            <div id="contenedor-biblioteca-speeches" style="display:flex; flex-direction:column; gap:8px;"></div>
+            <div id="contenedor-biblioteca-speeches" style="display:flex; flex-direction:column; gap:10px;"></div>
         </div>
     </div>
 
@@ -338,9 +349,9 @@
 
     <div id="toast" class="toast"></div>
 
-    <!-- SCRIPTS CON ?v=3000 PARA FORZAR ACTUALIZACIÓN INMEDIATA -->
-    <script src="speeches.js?v=3000"></script>
-    <script src="adp.js?v=3000"></script>
-    <script src="admin.js?v=3000"></script>
+    <!-- SCRIPTS CON ?v=4000 PARA FORZAR ACTUALIZACIÓN SIN CACHÉ -->
+    <script src="speeches.js?v=4000"></script>
+    <script src="adp.js?v=4000"></script>
+    <script src="admin.js?v=4000"></script>
 </body>
 </html>
