@@ -1068,6 +1068,24 @@ function obtenerFechaYFranjaFormateada() {
     return p.length === 3 ? `${p[2]}/${p[1]} ${franja}` : `${rawFecha} ${franja}`;
 }
 
+function formatearNombreCorto(nombreCompleto) {
+    if (!nombreCompleto) return "ASESOR HITSS";
+    const limpio = nombreCompleto.toUpperCase().trim();
+    // Si viene con coma desde Forms: "RODRIGUEZ FIGEROA, ANDRE ALEXIS"
+    if (limpio.includes(',')) {
+        const [apellidos, nombres] = limpio.split(',').map(s => s.trim());
+        const primerNombre = (nombres || '').split(/\s+/)[0] || '';
+        const primerApellido = (apellidos || '').split(/\s+/)[0] || '';
+        return `${primerNombre} ${primerApellido}`.trim();
+    }
+    // Si viene sin coma: "KELLY ADELIT CHACON COAQUIRA" -> "KELLY CHACON"
+    const partes = limpio.split(/\s+/);
+    if (partes.length >= 3) {
+        return `${partes[0]} ${partes[partes.length - 2]}`;
+    }
+    return partes.join(' ');
+}
+
 function generarPlantillaSolo() {
     const clienteData = obtenerClienteData();
     if (!clienteData.sot || clienteData.sot === 'S/N') return mostrarToast("⚠️ Ingresa o extrae la SOT primero");
@@ -1081,7 +1099,8 @@ function generarPlantillaSolo() {
     const motivoDetalle = v('inputMotivoDetalle') || "# Cambios en las fechas y franjas solicitadas";
     const personaContesta = v('inputPersonaContesta') || clienteData.cliente;
     const submotivo = v('selectSubmotivoRechazo') || v('selectSubmotivo') || motivoDetalle;
-    const realizadorCompleto = `${usuarioActivo.nombre_completo.toUpperCase()} - ADP MULTISKILL HITSS`;
+    const nombreCorto = formatearNombreCorto(usuarioActivo.nombre_completo);
+    const realizadorCompleto = `${nombreCorto} - ADP MULTISKILL HITSS`;
 
     let p = "";
     switch (subcat) {
