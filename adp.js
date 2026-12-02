@@ -588,69 +588,52 @@ function sincronizarVentanaExterna(winId) {
     const bodyHtml = winElement.querySelector('.floating-body').innerHTML;
     const headerTitle = winElement.querySelector('.floating-header span').innerText;
 
-    popup.document.open();
-    popup.document.write(`
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-            <meta charset="UTF-8">
-            <title>${headerTitle}</title>
-            <link rel="stylesheet" href="styles.css?v=6000">
-            <style>
-                body { margin: 0; padding: 0; background: #ffffff; }
-                .ext-header {
-                    background: linear-gradient(135deg, #14532d 0%, #166534 100%);
-                    color: #fff; padding: 10px 14px; font-weight: 700; font-size: 0.9rem;
-                    display: flex; justify-content: space-between; align-items: center;
-                    border-bottom: 3px solid #d97706; position: sticky; top: 0; z-index: 10;
-                }
-                .ext-body { padding: 12px; }
-            </style>
-        </head>
-        <body>
-            <div class="ext-header">
-                <span>${headerTitle}</span>
-                <button class="btn btn-sm btn-danger" onclick="window.close()">✕ Cerrar</button>
-            </div>
-            <div class="ext-body">${bodyHtml}</div>
-            <script>
-                document.querySelectorAll('[onclick]').forEach(el => {
-                    const code = el.getAttribute('onclick');
-                    if (code !== 'window.close()') {
-                        el.onclick = () => {
-                            window.opener.eval(code);
-                            setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 60);
-                        };
-                    }
-                });
-                document.querySelectorAll('[onchange]').forEach(el => {
-                    const code = el.getAttribute('onchange');
-                    el.onchange = () => {
-                        const mainEl = window.opener.document.getElementById(el.id);
-                        if (mainEl) mainEl.value = el.value;
-                        window.opener.eval(code);
-                        setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 60);
-                    };
-                });
-                document.querySelectorAll('[oninput]').forEach(el => {
-                    const code = el.getAttribute('oninput');
-                    el.oninput = () => {
-                        const mainEl = window.opener.document.getElementById(el.id);
-                        if (mainEl) mainEl.value = el.value;
-                        window.opener.eval(code);
-                        const mainOut = window.opener.document.getElementById('outputHabilitarFranja');
-                        const extOut = document.getElementById('outputHabilitarFranja');
-                        if (mainOut && extOut) extOut.value = mainOut.value;
-                    };
-                });
-                const mainSel = window.opener.document.getElementById('select-speech-guion');
-                const extSel = document.getElementById('select-speech-guion');
-                if (mainSel && extSel) extSel.value = mainSel.value;
-            <\/script>
-        </body>
-        </html>
-    `);
-    popup.document.close();
+    const doc = popup.document;
+    doc.open();
+    doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + headerTitle + '</title>');
+    doc.write('<link rel="stylesheet" href="styles.css?v=6000">');
+    doc.write('<style>body{margin:0;padding:0;background:#fff;}.ext-header{background:linear-gradient(135deg,#14532d 0%,#166534 100%);color:#fff;padding:10px 14px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #d97706;position:sticky;top:0;z-index:10;}.ext-body{padding:12px;}</style>');
+    doc.write('</head><body>');
+    doc.write('<div class="ext-header"><span>' + headerTitle + '</span><button class="btn btn-sm btn-danger" onclick="window.close()">✕ Cerrar</button></div>');
+    doc.write('<div class="ext-body">' + bodyHtml + '</div>');
+    doc.write('</body></html>');
+    doc.close();
+
+    doc.querySelectorAll('[onclick]').forEach(el => {
+        const code = el.getAttribute('onclick');
+        if (code && code !== 'window.close()') {
+            el.onclick = () => {
+                window.eval(code);
+                setTimeout(() => sincronizarVentanaExterna(winId), 60);
+            };
+        }
+    });
+
+    doc.querySelectorAll('[onchange]').forEach(el => {
+        const code = el.getAttribute('onchange');
+        el.onchange = () => {
+            const mainEl = document.getElementById(el.id);
+            if (mainEl) mainEl.value = el.value;
+            window.eval(code);
+            setTimeout(() => sincronizarVentanaExterna(winId), 60);
+        };
+    });
+
+    doc.querySelectorAll('[oninput]').forEach(el => {
+        const code = el.getAttribute('oninput');
+        el.oninput = () => {
+            const mainEl = document.getElementById(el.id);
+            if (mainEl) mainEl.value = el.value;
+            window.eval(code);
+            const mainOut = document.getElementById('outputHabilitarFranja');
+            const extOut = doc.getElementById('outputHabilitarFranja');
+            if (mainOut && extOut) extOut.value = mainOut.value;
+        };
+    });
+
+    const mainSel = document.getElementById('select-speech-guion');
+    const extSel = doc.getElementById('select-speech-guion');
+    if (mainSel && extSel) extSel.value = mainSel.value;
 }
 
 // ============================================================================
@@ -1092,7 +1075,7 @@ async function alternarEscuchaSpeech() {
 }
 
 // ============================================================================
-// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES Y REBATES (ÍNTREGROS)
+// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES Y REBATES (ÍNTEGROS)
 // ============================================================================
 function filtrarBibliotecaSpeech(categoria) {
     const cont = document.getElementById('contenedor-biblioteca-speeches');
