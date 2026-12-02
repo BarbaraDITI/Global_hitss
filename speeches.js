@@ -30,6 +30,7 @@ const CATEGORIAS_CONFIG = {
 
 const SUBMOTIVOS_RECHAZO = {
     RECH_FACILIDADES: [
+        'Cliente solicita visita en fecha lejana',
         'Cliente no cuenta con ductería interna / obstruida',
         'No permiten acceso al techo o cuarto de comunicaciones',
         'Falta de permiso de propietario / junta de vecinos',
