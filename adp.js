@@ -1,5 +1,5 @@
 // ============================================================================
-// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, SPEECH Y PLANTILLAS
+// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, TELEPROMPTER Y PLANTILLAS
 // ============================================================================
 const SUPABASE_URL = 'https://tjflvdvnsxmrkouleoyn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_-1DlkWkPrU2UeogbcApIzQ_NUVR58_4';
@@ -17,6 +17,9 @@ let horaInicioActividad = new Date().toISOString();
 let fechaToaPorDefecto = "";
 let franjaToaPorDefecto = "AM1";
 let modoPredictivo = false;
+
+// Estado Teleprompter y Voz
+let pasoSpeechActual = 0;
 let reconocimientoVoz = null;
 let escuchandoVoz = false;
 
@@ -55,6 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Enter') { e.preventDefault(); verificarCodigoE(); }
     });
 
+    // Hacer arrastrables las 3 ventanas flotantes
+    habilitarArrastreVentana('win-habilitar-franja', 'header-win-franja');
+    habilitarArrastreVentana('win-teleprompter', 'header-win-teleprompter');
+    habilitarArrastreVentana('win-biblioteca-speech', 'header-win-biblioteca');
+
     inicializarSelectorSpeech();
     actualizarSubcategorias();
 
@@ -64,6 +72,49 @@ document.addEventListener('DOMContentLoaded', () => {
         mostrarInterfazPorRol(usuarioActivo);
     }
 });
+
+// ============================================================================
+// SISTEMA DE VENTANAS FLOTANTES ARRASTRABLES
+// ============================================================================
+function habilitarArrastreVentana(winId, headerId) {
+    const win = document.getElementById(winId);
+    const header = document.getElementById(headerId);
+    if (!win || !header) return;
+
+    let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+    header.onmousedown = (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        pos3 = e.clientX;
+        pos4 = e.clientY;
+        document.onmouseup = () => { document.onmouseup = null; document.onmousemove = null; };
+        document.onmousemove = (ev) => {
+            ev.preventDefault();
+            pos1 = pos3 - ev.clientX;
+            pos2 = pos4 - ev.clientY;
+            pos3 = ev.clientX;
+            pos4 = ev.clientY;
+            win.style.top = (win.offsetTop - pos2) + "px";
+            win.style.left = (win.offsetLeft - pos1) + "px";
+            win.style.right = "auto";
+            win.style.bottom = "auto";
+        };
+    };
+}
+
+function abrirVentanaFlotante(winId) {
+    const win = document.getElementById(winId);
+    if (!win) return;
+    win.style.display = 'flex';
+    if (winId === 'win-habilitar-franja') actualizarFormatoHabilitarFranja();
+    if (winId === 'win-teleprompter') renderizarPasoTeleprompter();
+    if (winId === 'win-biblioteca-speech') filtrarBibliotecaSpeech('TODOS');
+}
+
+function cerrarVentanaFlotante(winId) {
+    const win = document.getElementById(winId);
+    if (win) win.style.display = 'none';
+}
 
 // ============================================================================
 // AUTENTICACIÓN
@@ -140,15 +191,19 @@ function mostrarInterfazPorRol(user) {
     if (user.rol === 'ADMIN') {
         document.getElementById('vista-admin').style.display = 'block';
         document.getElementById('vista-adp').style.display = 'none';
-        document.getElementById('btn-abrir-modal-franja').style.display = 'none';
+        ['btn-abrir-modal-franja', 'btn-abrir-teleprompter', 'btn-abrir-biblioteca'].forEach(id => {
+            document.getElementById(id).style.display = 'none';
+        });
         iniciarRealtimeSupervisor();
         cargarDashboardSupervisor();
     } else {
         document.getElementById('vista-adp').style.display = 'block';
         document.getElementById('vista-admin').style.display = 'none';
-        document.getElementById('btn-abrir-modal-franja').style.display = 'inline-block';
+        ['btn-abrir-modal-franja', 'btn-abrir-teleprompter', 'btn-abrir-biblioteca'].forEach(id => {
+            document.getElementById(id).style.display = 'inline-block';
+        });
         if (user.area === 'Migraciónes') document.getElementById('cola-manual').value = 'MIGRACIONES';
-        actualizarVistaSpeech();
+        abrirVentanaFlotante('win-teleprompter');
         cargarDatosPersonalesADP();
     }
 }
@@ -165,7 +220,7 @@ function cerrarSesion() {
 }
 
 // ============================================================================
-// MODO MANUAL / PREDICTIVO (PORTAPAPELES Y CAPTURA PANTALLA SGA)
+// MODO MANUAL / PREDICTIVO Y EXTRACTOR TOA / SGA
 // ============================================================================
 function alternarModoOperacion() {
     modoPredictivo = !modoPredictivo;
@@ -209,13 +264,10 @@ async function capturarPantallaSGA() {
         document.getElementById('rawInput').value = text;
         procesarTextoTOA();
     } catch (e) {
-        mostrarToast("⚠️ Captura cancelada o no soportada");
+        mostrarToast("⚠️ Captura cancelada");
     }
 }
 
-// ============================================================================
-// EXTRACTOR TOA / SGA (DIRECCIÓN EXACTA EN LÍNEA SIGUIENTE)
-// ============================================================================
 function obtenerClienteData() {
     return {
         sot: document.getElementById('pvSOT').value.trim() || "S/N",
@@ -291,27 +343,16 @@ function procesarTextoTOA() {
 
     renderizarCamposDinamicos();
     actualizarFormatoHabilitarFranja();
-    actualizarVistaSpeech();
-    mostrarToast("✅ Datos extraídos correctamente");
+    reiniciarPasosSpeech();
+    mostrarToast("✅ Datos extraídos • Teleprompter listo");
 }
 
 // ============================================================================
-// GUÍA DE SPEECH OFICIAL Y DETECCIÓN POR VOZ
+// TELEPROMPTER FLOTANTE PASO A PASO + DETECTOR DE OBJECIONES/REBATES
 // ============================================================================
-function inicializarSelectorSpeech() {
-    const sel = document.getElementById('select-speech-guion');
-    if (!sel || typeof SPEECHES_OFICIALES === 'undefined') return;
-    sel.innerHTML = Object.entries(SPEECHES_OFICIALES)
-        .map(([k, v]) => `<option value="${k}">${v.titulo}</option>`).join('');
-}
-
-function actualizarVistaSpeech() {
-    const sel = document.getElementById('select-speech-guion');
-    const area = document.getElementById('texto-speech-vivo');
-    if (!sel || !area || !SPEECHES_OFICIALES[sel.value]) return;
-
+function obtenerDatosParaSpeech() {
     const c = obtenerClienteData();
-    const datos = {
+    return {
         asesor: usuarioActivo ? usuarioActivo.nombre_completo.toUpperCase() : "ASESOR HITSS",
         cliente: c.cliente,
         direccion: direccionExtraida,
@@ -320,20 +361,84 @@ function actualizarVistaSpeech() {
         fechaFranja: obtenerFechaYFranjaFormateada(),
         fechaHoy: new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })
     };
-    area.value = SPEECHES_OFICIALES[sel.value].texto(datos);
+}
+
+function inicializarSelectorSpeech() {
+    const sel = document.getElementById('select-speech-guion');
+    if (!sel || typeof SPEECH_PASOS_CONFIG === 'undefined') return;
+    sel.innerHTML = Object.entries(SPEECH_PASOS_CONFIG)
+        .map(([k, v]) => `<option value="${k}">${v.titulo}</option>`).join('');
+}
+
+function reiniciarPasosSpeech() {
+    pasoSpeechActual = 0;
+    const rebateBox = document.getElementById('teleprompter-rebate-box');
+    if (rebateBox) rebateBox.style.display = 'none';
+    renderizarPasoTeleprompter();
+}
+
+function cambiarPasoSpeech(delta) {
+    const sel = document.getElementById('select-speech-guion');
+    const config = SPEECH_PASOS_CONFIG[sel.value];
+    if (!config) return;
+    pasoSpeechActual = Math.max(0, Math.min(config.pasos.length - 1, pasoSpeechActual + delta));
+    renderizarPasoTeleprompter();
+}
+
+function renderizarPasoTeleprompter() {
+    const sel = document.getElementById('select-speech-guion');
+    if (!sel || !SPEECH_PASOS_CONFIG[sel.value]) return;
+
+    const config = SPEECH_PASOS_CONFIG[sel.value];
+    const paso = config.pasos[pasoSpeechActual];
+    const datos = obtenerDatosParaSpeech();
+
+    document.getElementById('teleprompter-etiqueta').innerText = paso.etiqueta;
+    document.getElementById('teleprompter-contenido').innerHTML = paso.texto(datos);
+
+    const pills = document.querySelectorAll('#teleprompter-pills .step-pill');
+    pills.forEach((p, i) => {
+        p.classList.remove('active', 'done');
+        if (i < pasoSpeechActual) p.classList.add('done');
+        if (i === pasoSpeechActual) p.classList.add('active');
+    });
+}
+
+function mostrarAlertaRebate(rebateKeyPorDefecto) {
+    const box = document.getElementById('teleprompter-rebate-box');
+    const chipsContainer = document.getElementById('rebate-chips-container');
+    const textoActivo = document.getElementById('rebate-texto-activo');
+    const datos = obtenerDatosParaSpeech();
+
+    box.style.display = 'block';
+    chipsContainer.innerHTML = Object.entries(REBATES_OFICIALES).map(([k, r]) =>
+        `<button class="rebate-chip" onclick="seleccionarRebateChip('${k}')">${r.titulo}</button>`
+    ).join('');
+
+    const reb = REBATES_OFICIALES[rebateKeyPorDefecto] || REBATES_OFICIALES['4.6_REB_NO_SERVICIO'];
+    textoActivo.innerHTML = `<strong>${reb.titulo}:</strong><br>${reb.texto(datos)}`;
+}
+
+function seleccionarRebateChip(key) {
+    const datos = obtenerDatosParaSpeech();
+    const reb = REBATES_OFICIALES[key];
+    if (reb) {
+        document.getElementById('rebate-texto-activo').innerHTML = `<strong>${reb.titulo}:</strong><br>${reb.texto(datos)}`;
+    }
 }
 
 function alternarEscuchaSpeech() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) return mostrarToast("⚠️ Tu navegador no soporta reconocimiento de voz");
+    if (!SpeechRec) return mostrarToast("⚠️ Usa Google Chrome o Edge para reconocimiento de voz");
 
     const btn = document.getElementById('btn-escucha-voz');
-    const alerta = document.getElementById('speech-alerta-rebate');
+    const badgeMic = document.getElementById('badge-mic-estado');
 
     if (escuchandoVoz && reconocimientoVoz) {
         reconocimientoVoz.stop();
         escuchandoVoz = false;
-        btn.innerText = "🎤 Escuchar";
+        btn.innerText = "🎤 Iniciar Voz";
+        badgeMic.style.display = 'none';
         return;
     }
 
@@ -343,30 +448,93 @@ function alternarEscuchaSpeech() {
     reconocimientoVoz.interimResults = true;
 
     reconocimientoVoz.onresult = (event) => {
-        const textoHablado = Array.from(event.results).map(r => r[0].transcript).join(' ').toLowerCase();
-        let sugerido = null;
-        if (textoHablado.includes('migración') || textoHablado.includes('cambio de equipo')) sugerido = '4.1_REB_MIGRA';
-        else if (textoHablado.includes('demora') || textoHablado.includes('tarde')) sugerido = '4.3_REB_DEMORA_VISITA';
-        else if (textoHablado.includes('teléfono') || textoHablado.includes('telefonía')) sugerido = '4.4_REB_TELEFONIA';
-        else if (textoHablado.includes('repetidor')) sugerido = '4.5_REB_REPETIDOR';
-        else if (textoHablado.includes('no deseo') || textoHablado.includes('cancelar')) sugerido = '4.6_REB_NO_SERVICIO';
+        const ultimoResultado = event.results[event.results.length - 1][0].transcript.toLowerCase();
+        document.getElementById('teleprompter-transcripcion').innerText = `"${ultimoResultado}"`;
 
-        if (sugerido) {
-            document.getElementById('select-speech-guion').value = sugerido;
-            actualizarVistaSpeech();
-            alerta.style.display = 'block';
-            alerta.innerText = `💡 Rebate activado: ${SPEECHES_OFICIALES[sugerido].titulo}`;
+        // 1. Verificar si avanza automáticamente el paso actual
+        const sel = document.getElementById('select-speech-guion');
+        const config = SPEECH_PASOS_CONFIG[sel.value];
+        if (config && config.pasos[pasoSpeechActual]) {
+            const disparadores = config.pasos[pasoSpeechActual].dispara || [];
+            if (disparadores.some(palabra => ultimoResultado.includes(palabra)) && pasoSpeechActual < config.pasos.length - 1) {
+                pasoSpeechActual++;
+                renderizarPasoTeleprompter();
+            }
         }
+
+        // 2. Detectar objeciones o intención de rechazo
+        if (ultimoResultado.includes('no deseo') || ultimoResultado.includes('cancelar') || ultimoResultado.includes('ya no quiero')) {
+            mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
+        } else if (ultimoResultado.includes('migración') || ultimoResultado.includes('cambiar equipo')) {
+            mostrarAlertaRebate('4.1_REB_MIGRA');
+        } else if (ultimoResultado.includes('demora') || ultimoResultado.includes('tarde') || ultimoResultado.includes('mucho tiempo')) {
+            mostrarAlertaRebate('4.3_REB_DEMORA_VISITA');
+        } else if (ultimoResultado.includes('teléfono') || ultimoResultado.includes('telefonía')) {
+            mostrarAlertaRebate('4.4_REB_TELEFONIA');
+        } else if (ultimoResultado.includes('repetidor')) {
+            mostrarAlertaRebate('4.5_REB_REPETIDOR');
+        }
+    };
+
+    reconocimientoVoz.onend = () => {
+        if (escuchandoVoz) reconocimientoVoz.start(); // Mantener escucha continua
     };
 
     reconocimientoVoz.start();
     escuchandoVoz = true;
     btn.innerText = "⏹️ Detener";
-    mostrarToast("🎙️ Escuchando llamada para sugerir guion...");
+    badgeMic.style.display = 'inline-block';
+    mostrarToast("🎙️ Teleprompter escuchando en vivo");
 }
 
 // ============================================================================
-// CONTROLES DINÁMICOS Y GENERACIÓN DE PLANTILLAS (INCLUYE 2 CASILLAS FTOA)
+// BIBLIOTECA FLOTANTE DE TODOS LOS SPEECHES
+// ============================================================================
+function filtrarBibliotecaSpeech(categoria) {
+    const cont = document.getElementById('contenedor-biblioteca-speeches');
+    if (!cont) return;
+    const datos = obtenerDatosParaSpeech();
+    let html = "";
+
+    if (categoria === 'TODOS' || categoria !== '4. Rebates') {
+        Object.entries(SPEECH_PASOS_CONFIG).forEach(([key, item]) => {
+            if (categoria !== 'TODOS' && item.categoria !== categoria) return;
+            const cuerpo = item.pasos.map(p => `<div style="margin-bottom:4px;"><strong>${p.etiqueta}</strong> ${p.texto(datos)}</div>`).join('');
+            html += `
+                <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:var(--bg-body, #f8fafc);">
+                    <div class="flex-between" style="margin-bottom:6px;">
+                        <strong style="color:#15803d;">${item.titulo}</strong>
+                        <button class="btn btn-sm btn-primary" onclick="usarSpeechEnTeleprompter('${key}')">Usar en Guía</button>
+                    </div>
+                    <div style="font-size:0.8rem; line-height:1.4;">${cuerpo}</div>
+                </div>
+            `;
+        });
+    }
+
+    if (categoria === 'TODOS' || categoria === '4. Rebates') {
+        Object.entries(REBATES_OFICIALES).forEach(([key, reb]) => {
+            html += `
+                <div style="border:1.5px solid #dc2626; border-radius:8px; padding:10px; background:#fef2f2;">
+                    <strong style="color:#b91c1c; display:block; margin-bottom:4px;">🛡️ Rebate: ${reb.titulo}</strong>
+                    <div style="font-size:0.8rem; color:#1e293b;">${reb.texto(datos)}</div>
+                </div>
+            `;
+        });
+    }
+
+    cont.innerHTML = html;
+}
+
+function usarSpeechEnTeleprompter(key) {
+    document.getElementById('select-speech-guion').value = key;
+    reiniciarPasosSpeech();
+    abrirVentanaFlotante('win-teleprompter');
+    mostrarToast("✅ Speech cargado en el teleprompter");
+}
+
+// ============================================================================
+// CONTROLES DINÁMICOS Y GENERACIÓN DE PLANTILLAS
 // ============================================================================
 function actualizarSubcategorias() {
     const cat = document.getElementById('selectCategoria').value;
@@ -382,11 +550,10 @@ function actualizarSubcategorias() {
         });
     }
 
-    // Sincronizar guion de Speech con la categoría elegida
-    const mapaSpeech = { CONFIRMA: '1.2_D1', REPROGRAMAR: '2.2_REPRO_MESA', RECHAZOS: '4.6_REB_NO_SERVICIO', FUERA_TOA: '2.3_REPRO_CAMPO' };
+    const mapaSpeech = { CONFIRMA: '1.2_D1', REPROGRAMAR: '2.2_REPRO_MESA', FUERA_TOA: '2.3_REPRO_CAMPO' };
     if (mapaSpeech[cat] && document.getElementById('select-speech-guion')) {
         document.getElementById('select-speech-guion').value = mapaSpeech[cat];
-        actualizarVistaSpeech();
+        reiniciarPasosSpeech();
     }
 
     renderizarCamposDinamicos();
@@ -491,9 +658,9 @@ function renderizarCamposDinamicos() {
     contenedor.innerHTML = html;
 
     const inputFecha = document.getElementById('inputFecha');
-    if (inputFecha) { inputFecha.value = fechaToaPorDefecto || obtenerFechaLima(); inputFecha.addEventListener('change', actualizarVistaSpeech); }
+    if (inputFecha) { inputFecha.value = fechaToaPorDefecto || obtenerFechaLima(); inputFecha.addEventListener('change', renderizarPasoTeleprompter); }
     const selectFranja = document.getElementById('selectFranja');
-    if (selectFranja) { selectFranja.value = ['AM0','AM1','AM2','PM1','PM2'].includes(franjaToaPorDefecto) ? franjaToaPorDefecto : 'AM1'; selectFranja.addEventListener('change', actualizarVistaSpeech); }
+    if (selectFranja) { selectFranja.value = ['AM0','AM1','AM2','PM1','PM2'].includes(franjaToaPorDefecto) ? franjaToaPorDefecto : 'AM1'; selectFranja.addEventListener('change', renderizarPasoTeleprompter); }
 }
 
 function v(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
@@ -609,16 +776,6 @@ function abrirFormsAutocompletado() {
     window.open(URL_FORMS_PRELLENADA || URL_MICROSOFT_FORMS, '_blank');
 }
 
-// ============================================================================
-// MODAL HABILITAR FRANJA
-// ============================================================================
-function abrirModalFranja() {
-    actualizarFormatoHabilitarFranja();
-    document.getElementById('modal-habilitar-franja').style.display = 'flex';
-}
-function cerrarModalFranja() {
-    document.getElementById('modal-habilitar-franja').style.display = 'none';
-}
 function actualizarFormatoHabilitarFranja() {
     const c = obtenerClienteData();
     const sup = v('inputSupCargo') || "SUPERVISOR EN TURNO";
@@ -635,7 +792,7 @@ function limpiarColumnas1y2() {
 }
 
 // ============================================================================
-// HISTORIAL DEL ASESOR (PERMITE VER DÍAS PASADOS)
+// HISTORIAL DEL ASESOR
 // ============================================================================
 function calcularMinutosHablados(lista) {
     return lista.reduce((total, g) => {
