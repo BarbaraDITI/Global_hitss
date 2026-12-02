@@ -112,9 +112,17 @@ function habilitarArrastreVentana(winId, headerId) {
 }
 
 function abrirVentanaFlotante(winId) {
+    if (pipWindowActiva) {
+        try { pipWindowActiva.close(); } catch (e) {}
+        pipWindowActiva = null;
+    }
     const win = document.getElementById(winId);
     if (!win) return;
+    if (win.parentElement !== document.body) {
+        document.body.appendChild(win);
+    }
     win.classList.remove('oculto');
+    win.style.position = 'fixed';
     win.style.display = 'flex';
     win.style.left = '20px';
     win.style.top = '75px';
@@ -128,19 +136,36 @@ function abrirVentanaFlotante(winId) {
 
 function cerrarVentanaFlotante(winId) {
     const win = document.getElementById(winId);
-    if (!win) return;
-    win.classList.add('oculto');
-    win.style.display = 'none';
+    if (pipWindowActiva) {
+        const winEnPip = pipWindowActiva.document.getElementById(winId);
+        if (winEnPip) {
+            document.body.appendChild(winEnPip);
+            try { pipWindowActiva.close(); } catch (e) {}
+            pipWindowActiva = null;
+        }
+    }
+    if (win) {
+        if (win.parentElement !== document.body) document.body.appendChild(win);
+        win.classList.add('oculto');
+        win.style.display = 'none';
+    }
 }
 
 async function sacarVentanaFueraDePantalla(winId, titulo) {
     const winElement = document.getElementById(winId);
     if (!winElement) return;
 
+    // Si ya está flotando afuera en PiP, pulsar 📌 de nuevo la devuelve a la página principal
+    if (pipWindowActiva && pipWindowActiva.document.getElementById(winId)) {
+        try { pipWindowActiva.close(); } catch (e) {}
+        return;
+    }
+
     if ('documentPictureInPicture' in window) {
         try {
             if (pipWindowActiva) {
                 pipWindowActiva.close();
+                pipWindowActiva = null;
             }
             const pipWindow = await window.documentPictureInPicture.requestWindow({
                 width: 460,
@@ -172,26 +197,44 @@ async function sacarVentanaFueraDePantalla(winId, titulo) {
             pipWindow.document.body.style.margin = '0';
             pipWindow.document.body.append(winElement);
 
+            // Re-vincular clics y cambios dentro de la mini-ventana externa
+            pipWindow.document.querySelectorAll('[onclick]').forEach(el => {
+                const code = el.getAttribute('onclick');
+                el.onclick = () => new Function(code).call(window);
+            });
+            pipWindow.document.querySelectorAll('[onchange]').forEach(el => {
+                const code = el.getAttribute('onchange');
+                el.onchange = () => new Function(code).call(window);
+            });
+
+            // Al cerrar/desfijar la ventana externa, devolverla visible y operativa a la web
             pipWindow.addEventListener('pagehide', () => {
                 pipWindowActiva = null;
+                winElement.classList.remove('oculto');
                 winElement.style.position = 'fixed';
-                winElement.style.width = '450px';
+                winElement.style.display = 'flex';
+                winElement.style.width = winId === 'win-biblioteca-speech' ? '520px' : (winId === 'win-habilitar-franja' ? '400px' : '450px');
                 winElement.style.height = 'auto';
                 winElement.style.maxWidth = 'calc(100vw - 24px)';
                 winElement.style.top = '75px';
                 winElement.style.left = '20px';
-                document.body.append(winElement);
-                cerrarVentanaFlotante(winId);
+                document.body.appendChild(winElement);
+
+                // Re-vincular botones al regresar al documento principal
+                winElement.querySelectorAll('[onclick]').forEach(el => {
+                    const code = el.getAttribute('onclick');
+                    el.onclick = () => new Function(code).call(window);
+                });
             });
 
             mostrarToast(`📌 "${titulo}" fijado encima de todas tus ventanas`);
             return;
         } catch (err) {
-            console.warn("PiP no disponible:", err);
+            mostrarToast("⚠️ No se pudo abrir ventana externa: " + err.message);
         }
+    } else {
+        mostrarToast("⚠️ Tu navegador no soporta ventana externa Always-on-Top");
     }
-
-    mostrarToast("⚠️ Usa Google Chrome o Edge para fijar ventanas fuera del navegador");
 }
 
 // ============================================================================
