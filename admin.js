@@ -1,5 +1,5 @@
 // ============================================================================
-// MÓDULO ADMINISTRADOR / SUPERVISOR (BLINDADO CONTRA ELEMENTOS FALTANTES)
+// MÓDULO ADMINISTRADOR / SUPERVISOR (TIEMPO REAL, KPI E IMPORTADOR CSV)
 // ============================================================================
 let chartHorasInstance = null;
 let chartGestionesInstance = null;
@@ -127,7 +127,7 @@ async function cargarDashboardSupervisor() {
         tbody.innerHTML = filasProcesadas.map((f, idx) => `
             <tr>
                 <td><strong>#${idx + 1}</strong></td>
-                <td>${f.adp.nombre_completo}</td>
+                <td style="text-align:left;">${f.adp.nombre_completo}</td>
                 <td>${calcularMesesAntiguedad(f.adp.fecha_ingreso)}</td>
                 <td>${f.adp.modalidad === 'Full Time' ? 'FT' : 'PT'}</td>
                 <td>${f.adp.area}</td>
@@ -185,4 +185,183 @@ function exportarReporteAdminCSV() {
     a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv.join('\n')], { type: 'text/csv;charset=utf-8;' }));
     a.download = `Reporte_Productividad_HITSS_${obtenerFechaLima()}.csv`;
     a.click();
+}
+
+// ============================================================================
+// IMPORTADOR CSV DE MICROSOFT FORMS (SIN DUPLICADOS POR ID DE FORMS)
+// ============================================================================
+function parsearLineaCSV(linea, separador) {
+    const res = [];
+    let actual = '';
+    let enComillas = false;
+    for (let i = 0; i < linea.length; i++) {
+        const c = linea[i];
+        if (c === '"') {
+            if (enComillas && linea[i + 1] === '"') { actual += '"'; i++; }
+            else enComillas = !enComillas;
+        } else if (c === separador && !enComillas) {
+            res.push(actual.trim());
+            actual = '';
+        } else {
+            actual += c;
+        }
+    }
+    res.push(actual.trim());
+    return res;
+}
+
+function convertirFechaHoraLimaISO(str) {
+    if (!str) return null;
+    const m = str.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+    if (!m) return null;
+    const dia = m[1].padStart(2, '0');
+    const mes = m[2].padStart(2, '0');
+    const anio = m[3];
+    if (!m[4]) return `${anio}-${mes}-${dia}`;
+    const hh = m[4].padStart(2, '0');
+    const mm = m[5].padStart(2, '0');
+    return `${anio}-${mes}-${dia}T${hh}:${mm}:00-05:00`;
+}
+
+async function importarCSVForms(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    mostrarToast("⏳ Leyendo archivo CSV...");
+    const buffer = await file.arrayBuffer();
+    let texto = new TextDecoder('utf-8').decode(buffer);
+    if (texto.includes('\uFFFD')) {
+        texto = new TextDecoder('windows-1252').decode(buffer);
+    }
+
+    const lineas = texto.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lineas.length < 2) {
+        event.target.value = '';
+        return alert("⚠️ El archivo CSV está vacío.");
+    }
+
+    const separador = (lineas[0].match(/;/g) || []).length > (lineas[0].match(/,/g) || []).length ? ';' : ',';
+    const headers = parsearLineaCSV(lineas[0], separador).map(h => h.replace(/^\uFEFF/, '').trim());
+
+    const idxCol = (nombre) => headers.findIndex(h => h.toLowerCase() === nombre.toLowerCase());
+    const iID = idxCol('ID');
+    const iInicio = idxCol('Hora de inicio');
+    const iFin = idxCol('Hora de finalización');
+    const iUserE = idxCol('Usuario E');
+    const iSot = idxCol('SOT');
+    const iFechaDesea = idxCol('FECHA QUE DESEA CLIENTE');
+    const iFranja = idxCol('FRANJA');
+    const iIntervalo = idxCol('INTERVALO');
+    const iGestion = idxCol('GESTION');
+    const iDepto1 = idxCol('DEPARTAMENTO1');
+    const iDepto = idxCol('DEPARTAMENTO');
+    const iYaTiene = idxCol('¿YA TIENE GESTION?');
+    const iCola = idxCol('SOT GESTIONADA MANUAL');
+    const iNombre2 = idxCol('NOMBRE2');
+    const iFechaGest = idxCol('Fecha gestion');
+    const iFechaIng = idxCol('Fecha de ingreso');
+    const iModalidad = idxCol('Modalidad');
+    const iArea = idxCol('Area');
+
+    if (iID === -1 || iUserE === -1 || iSot === -1) {
+        event.target.value = '';
+        return alert("❌ No se encontraron las columnas ID, Usuario E o SOT en el CSV.");
+    }
+
+    const mapaUsuarios = new Map();
+    const mapaGestiones = new Map();
+
+    for (let i = 1; i < lineas.length; i++) {
+        const cols = parsearLineaCSV(lineas[i], separador);
+        const rawId = cols[iID];
+        const formsId = rawId ? parseInt(parseFloat(rawId), 10) : NaN;
+        const userE = (cols[iUserE] || '').toUpperCase().trim();
+        const sot = (cols[iSot] || '').replace(/\.0$/, '').trim();
+
+        if (isNaN(formsId) || !userE || !sot) continue;
+
+        if (!mapaUsuarios.has(userE)) {
+            const nombreRaw = (cols[iNombre2] || '').trim();
+            const modRaw = (cols[iModalidad] || '').trim();
+            const areaRaw = (cols[iArea] || '').trim();
+            const fechaIngISO = convertirFechaHoraLimaISO(cols[iFechaIng]);
+
+            mapaUsuarios.set(userE, {
+                codigo_e: userE,
+                nombre_completo: (nombreRaw && nombreRaw !== '#N/D') ? nombreRaw.toUpperCase() : userE,
+                modalidad: /part/i.test(modRaw) ? 'Part Time' : 'Full Time',
+                area: (areaRaw && areaRaw !== '#N/D') ? areaRaw : 'Programador',
+                fecha_ingreso: fechaIngISO || obtenerFechaLima(),
+                rol: 'ADP',
+                activo: true
+            });
+        }
+
+        const fechaGestISO = convertirFechaHoraLimaISO(cols[iFechaGest]) || obtenerFechaLima();
+        const horaInicioISO = convertirFechaHoraLimaISO(cols[iInicio]) || `${fechaGestISO}T08:00:00-05:00`;
+        const horaFinISO = convertirFechaHoraLimaISO(cols[iFin]) || horaInicioISO;
+        const fechaDeseaISO = convertirFechaHoraLimaISO(cols[iFechaDesea]) || fechaGestISO;
+        const franjaVal = (cols[iFranja] || 'AM1').toUpperCase().trim();
+        const intervaloNum = parseInt(parseFloat(cols[iIntervalo]), 10);
+        const deptoVal = ((cols[iDepto1] || cols[iDepto] || 'LIMA')).toUpperCase().trim();
+        const colaVal = (cols[iCola] || 'PROGRAMACIONES D+1').toUpperCase().trim();
+
+        mapaGestiones.set(formsId, {
+            forms_id: formsId,
+            usuario_e: userE,
+            sot: sot,
+            fecha_desea_cliente: fechaDeseaISO,
+            franja: ['AM0', 'AM1', 'AM2', 'PM1', 'PM2'].includes(franjaVal) ? franjaVal : 'AM1',
+            hora_inicio: horaInicioISO,
+            hora_finalizacion: horaFinISO,
+            fecha_gestion: fechaGestISO,
+            intervalo: !isNaN(intervaloNum) ? intervaloNum : 8,
+            gestion: (cols[iGestion] || 'CONFIRMO').toUpperCase().trim(),
+            submotivo: colaVal,
+            departamento: deptoVal || 'LIMA',
+            ya_tiene_gestion: (cols[iYaTiene] || 'NO').toUpperCase().trim(),
+            sot_gestionada_manual: colaVal,
+            enviado_forms: true
+        });
+    }
+
+    const listaUsuarios = Array.from(mapaUsuarios.values());
+    const listaGestiones = Array.from(mapaGestiones.values());
+
+    if (listaGestiones.length === 0) {
+        event.target.value = '';
+        return alert("⚠️ No se encontraron filas válidas para importar.");
+    }
+
+    // 1. Sincronizar asesores nuevos sin sobrescribir claves existentes
+    const { data: existentes } = await supabaseClient.from('usuarios').select('codigo_e');
+    const setExistentes = new Set((existentes || []).map(u => u.codigo_e));
+    const nuevosUsuarios = listaUsuarios.filter(u => !setExistentes.has(u.codigo_e));
+
+    if (nuevosUsuarios.length > 0) {
+        const { error: errU } = await supabaseClient.from('usuarios').insert(nuevosUsuarios);
+        if (errU) {
+            event.target.value = '';
+            return alert("❌ Error registrando asesores del CSV: " + errU.message);
+        }
+    }
+
+    // 2. Subir gestiones en lotes de 500 usando upsert por forms_id (0 duplicados)
+    const loteSize = 500;
+    for (let i = 0; i < listaGestiones.length; i += loteSize) {
+        const lote = listaGestiones.slice(i, i + loteSize);
+        mostrarToast(`⏳ Subiendo ${Math.min(i + loteSize, listaGestiones.length)} de ${listaGestiones.length} registros...`);
+        const { error: errG } = await supabaseClient
+            .from('gestiones_sot')
+            .upsert(lote, { onConflict: 'forms_id' });
+
+        if (errG) {
+            event.target.value = '';
+            return alert("❌ Error importando lote: " + errG.message + "\n\nVerifica haber ejecutado el SQL de forms_id en Supabase.");
+        }
+    }
+
+    event.target.value = '';
+    mostrarToast(`✅ ${listaGestiones.length} registros sincronizados sin duplicados`);
+    cargarDashboardSupervisor();
 }
