@@ -176,3 +176,180 @@ body.dark-mode .stat-box strong { color: #fbbf24; }
 /* TOAST */
 .toast { position: fixed; bottom: 20px; right: 20px; background: #14532d; border: 1px solid var(--gold); color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: 0.3s; z-index: 9999; }
 .toast.show { opacity: 1; }
+
+
+
+
+
+
+
+
+/* ============================================================================
+   VENTANAS FLOTANTES ARRASTRABLES Y TELEPROMPTER DE SPEECH
+   ============================================================================ */
+.floating-win {
+    position: fixed;
+    z-index: 9990;
+    background: var(--bg-card, #ffffff);
+    color: var(--text-main, #1e293b);
+    border: 2px solid #d97706;
+    border-radius: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: box-shadow 0.2s ease;
+}
+
+.floating-win:hover {
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.36);
+}
+
+.floating-header {
+    background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+    color: #ffffff;
+    padding: 9px 14px;
+    cursor: grab;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+    font-weight: 700;
+    font-size: 0.86rem;
+    border-bottom: 2px solid #d97706;
+}
+
+.floating-header:active {
+    cursor: grabbing;
+}
+
+.floating-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.floating-btn-icon {
+    background: rgba(255, 255, 255, 0.18);
+    border: none;
+    color: #fff;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.floating-btn-icon:hover {
+    background: #dc2626;
+}
+
+.floating-body {
+    padding: 12px 14px;
+    overflow-y: auto;
+}
+
+/* Teleprompter Paso a Paso */
+.speech-step-pills {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.step-pill {
+    flex: 1;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 4px 2px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.step-pill.active {
+    background: #15803d;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px #fde047;
+}
+
+.step-pill.done {
+    background: #bbf7d0;
+    color: #14532d;
+}
+
+.speech-prompt-box {
+    background: #f0fdf4;
+    border-left: 4px solid #15803d;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: #0f172a;
+    margin-bottom: 8px;
+}
+
+body.dark-mode .speech-prompt-box {
+    background: #0f291e;
+    color: #f1f5f9;
+}
+
+.speech-instruction-tag {
+    display: inline-block;
+    background: #d97706;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 99px;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+}
+
+/* Alerta de Objeción / Rebate */
+.rebate-alert-box {
+    background: linear-gradient(135deg, #fef2f2 0%, #fffbeb 100%);
+    border: 1.5px solid #dc2626;
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin-top: 8px;
+    animation: pulseAlert 1.5s infinite;
+}
+
+@keyframes pulseAlert {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.25); }
+    50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
+.rebate-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+.rebate-chip {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rebate-chip:hover {
+    background: #991b1b;
+}
+
+.mic-live-badge {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: #dc2626;
+    color: #fff;
+    font-weight: 700;
+}
