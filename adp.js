@@ -1,5 +1,5 @@
 // ============================================================================
-// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, SPEECH Y PLANTILLAS
+// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, SPEECH COMPLETO + VOZ Y PLANTILLAS
 // ============================================================================
 const SUPABASE_URL = 'https://tjflvdvnsxmrkouleoyn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_-1DlkWkPrU2UeogbcApIzQ_NUVR58_4';
@@ -18,6 +18,11 @@ let fechaToaPorDefecto = "";
 let franjaToaPorDefecto = "AM1";
 let modoPredictivo = false;
 let ventanasExternasAbiertas = {};
+
+// Estado seguimiento del Speech completo y voz
+let parrafoActivoSpeech = 0;
+let reconocimientoVoz = null;
+let escuchandoVoz = false;
 
 // Variables extraídas de TOA/SGA
 let planoExtraido = "S/N";
@@ -72,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// VENTANAS FLOTANTES INTERNAS + VENTANA EXTERNA REAL (SIN CONGELAR EDGE/CHROME)
+// VENTANAS FLOTANTES INTERNAS + VENTANA EXTERNA REAL (SIN CONGELAR BOTONES)
 // ============================================================================
 function habilitarArrastreVentana(winId, headerId) {
     const win = document.getElementById(winId);
@@ -132,21 +137,20 @@ function cerrarVentanaFlotante(winId) {
 }
 
 function abrirEnVentanaExterna(winId, titulo) {
-    // Cerramos la flotante interna y abrimos una ventana independiente real de Windows
     cerrarVentanaFlotante(winId);
 
     if (winId === 'win-habilitar-franja') actualizarFormatoHabilitarFranja();
     if (winId === 'win-teleprompter') renderizarSpeechCompleto();
     if (winId === 'win-biblioteca-speech') filtrarBibliotecaSpeech('TODOS');
 
-    const popup = window.open('', winId, 'width=500,height=520,top=80,left=80,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no');
+    const popup = window.open('', winId, 'width=540,height=620,top=60,left=60,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no');
     if (!popup) {
         return alert("⚠️ El navegador bloqueó la ventana emergente. Permite ventanas emergentes en el icono de la barra de direcciones.");
     }
 
     ventanasExternasAbiertas[winId] = popup;
     sincronizarVentanaExterna(winId);
-    mostrarToast(`📌 "${titulo}" abierto fuera del navegador. Puedes minimizar la web principal.`);
+    mostrarToast(`📌 "${titulo}" abierto fuera del navegador`);
 }
 
 function sincronizarVentanaExterna(winId) {
@@ -166,7 +170,7 @@ function sincronizarVentanaExterna(winId) {
         <head>
             <meta charset="UTF-8">
             <title>${headerTitle}</title>
-            <link rel="stylesheet" href="styles.css?v=3000">
+            <link rel="stylesheet" href="styles.css?v=4000">
             <style>
                 body { margin: 0; padding: 0; background: #ffffff; }
                 .ext-header {
@@ -185,13 +189,12 @@ function sincronizarVentanaExterna(winId) {
             </div>
             <div class="ext-body">${bodyHtml}</div>
             <script>
-                // Conectar todos los botones y selects directamente con la ventana principal
                 document.querySelectorAll('[onclick]').forEach(el => {
                     const code = el.getAttribute('onclick');
                     if (code !== 'window.close()') {
                         el.onclick = () => {
                             window.opener.eval(code);
-                            setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 50);
+                            setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 60);
                         };
                     }
                 });
@@ -201,7 +204,7 @@ function sincronizarVentanaExterna(winId) {
                         const mainEl = window.opener.document.getElementById(el.id);
                         if (mainEl) mainEl.value = el.value;
                         window.opener.eval(code);
-                        setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 50);
+                        setTimeout(() => window.opener.sincronizarVentanaExterna('${winId}'), 60);
                     };
                 });
                 document.querySelectorAll('[oninput]').forEach(el => {
@@ -215,7 +218,6 @@ function sincronizarVentanaExterna(winId) {
                         if (mainOut && extOut) extOut.value = mainOut.value;
                     };
                 });
-                // Sincronizar valor seleccionado del select de speech si existe
                 const mainSel = window.opener.document.getElementById('select-speech-guion');
                 const extSel = document.getElementById('select-speech-guion');
                 if (mainSel && extSel) extSel.value = mainSel.value;
@@ -451,19 +453,19 @@ function procesarTextoTOA() {
 
     renderizarCamposDinamicos();
     actualizarFormatoHabilitarFranja();
-    renderizarSpeechCompleto();
+    reiniciarSeguimientoSpeech();
     sincronizarVentanaExterna('win-teleprompter');
     sincronizarVentanaExterna('win-habilitar-franja');
     mostrarToast("✅ Datos extraídos y actualizados en el Speech");
 }
 
 // ============================================================================
-// SPEECH COMPLETO DE INICIO A FIN + REBATES OFICIALES
+// SPEECH COMPLETO (NO RECORTA NADA) + SEGUIMIENTO POR VOZ EN VIVO + REBATES
 // ============================================================================
 function obtenerDatosParaSpeech() {
     const c = obtenerClienteData();
     return {
-        asesor: usuarioActivo ? usuarioActivo.nombre_completo.toUpperCase() : "ASESOR HITSS",
+        asesor: usuarioActivo ? usuarioActivo.nombre_completo.toUpperCase() : "BARBARA DIAZ TINTAYA",
         cliente: c.cliente,
         direccion: direccionExtraida,
         distrito: distritoExtraido,
@@ -480,6 +482,21 @@ function inicializarSelectorSpeech() {
         .map(([k, v]) => `<option value="${k}">${v.titulo}</option>`).join('');
 }
 
+function reiniciarSeguimientoSpeech() {
+    parrafoActivoSpeech = 0;
+    renderizarSpeechCompleto();
+    sincronizarVentanaExterna('win-teleprompter');
+}
+
+function moverResaltadoSpeech(delta) {
+    const sel = document.getElementById('select-speech-guion');
+    const config = SPEECH_COMPLETOS_CONFIG[sel.value];
+    if (!config) return;
+    parrafoActivoSpeech = Math.max(0, Math.min(config.parrafos.length - 1, parrafoActivoSpeech + delta));
+    renderizarSpeechCompleto();
+    sincronizarVentanaExterna('win-teleprompter');
+}
+
 function renderizarSpeechCompleto() {
     const sel = document.getElementById('select-speech-guion');
     if (!sel || !SPEECH_COMPLETOS_CONFIG[sel.value]) return;
@@ -488,7 +505,26 @@ function renderizarSpeechCompleto() {
     const datos = obtenerDatosParaSpeech();
 
     document.getElementById('teleprompter-etiqueta').innerText = `${config.categoria} — ${config.titulo}`;
-    document.getElementById('teleprompter-contenido').innerHTML = config.textoCompleto(datos);
+
+    // Renderizar TODOS los párrafos completos juntos, resaltando el que vas leyendo
+    const htmlCompleto = `
+        <div style="font-size:0.75rem; color:#475569; margin-bottom:8px; font-style:italic;">${config.descripcion}</div>
+        ${config.parrafos.map((p, idx) => {
+            const esActivo = idx === parrafoActivoSpeech;
+            const yaLeido = idx < parrafoActivoSpeech;
+            const estilo = esActivo
+                ? 'background:#dcfce7; border-left:4px solid #15803d; padding:8px; border-radius:6px; margin-bottom:8px; box-shadow: 0 2px 6px rgba(21,128,61,0.18);'
+                : yaLeido
+                    ? 'opacity:0.65; padding:4px 8px; margin-bottom:6px; border-left:3px solid #86efac;'
+                    : 'padding:4px 8px; margin-bottom:6px; border-left:3px solid transparent;';
+            return `<div id="parrafo-speech-${idx}" style="${estilo}">${p.texto(datos)}</div>`;
+        }).join('')}
+    `;
+
+    document.getElementById('teleprompter-contenido').innerHTML = htmlCompleto;
+
+    const elActivo = document.getElementById(`parrafo-speech-${parrafoActivoSpeech}`);
+    if (elActivo) elActivo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function mostrarAlertaRebate(rebateKeyPorDefecto) {
@@ -503,19 +539,135 @@ function mostrarAlertaRebate(rebateKeyPorDefecto) {
     ).join('');
 
     const reb = REBATES_OFICIALES[rebateKeyPorDefecto] || REBATES_OFICIALES['4.6_REB_NO_SERVICIO'];
-    textoActivo.innerHTML = `<strong>${reb.titulo}:</strong><br>${reb.texto(datos)}`;
+    textoActivo.innerHTML = `
+        <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #fca5a5;">
+            <strong style="color:#b91c1c; font-size:0.86rem;">${reb.titulo}</strong>
+            <div style="font-size:0.74rem; color:#64748b; margin-bottom:6px;">${reb.subtitulo}</div>
+            <div>${reb.texto(datos)}</div>
+        </div>
+    `;
+    sincronizarVentanaExterna('win-teleprompter');
 }
 
 function seleccionarRebateChip(key) {
     const datos = obtenerDatosParaSpeech();
     const reb = REBATES_OFICIALES[key];
     if (reb) {
-        document.getElementById('rebate-texto-activo').innerHTML = `<strong>${reb.titulo}:</strong><br>${reb.texto(datos)}`;
+        document.getElementById('rebate-texto-activo').innerHTML = `
+            <div style="background:#fff; padding:10px; border-radius:8px; border:1px solid #fca5a5;">
+                <strong style="color:#b91c1c; font-size:0.86rem;">${reb.titulo}</strong>
+                <div style="font-size:0.74rem; color:#64748b; margin-bottom:6px;">${reb.subtitulo}</div>
+                <div>${reb.texto(datos)}</div>
+            </div>
+        `;
+        sincronizarVentanaExterna('win-teleprompter');
+    }
+}
+
+async function alternarEscuchaSpeech() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+        return alert("⚠️ Este navegador no soporta reconocimiento de voz. Usa Google Chrome o Microsoft Edge actualizado.");
+    }
+
+    const btn = document.getElementById('btn-escucha-voz');
+    const badgeMic = document.getElementById('badge-mic-estado');
+
+    if (escuchandoVoz && reconocimientoVoz) {
+        escuchandoVoz = false;
+        try { reconocimientoVoz.stop(); } catch (e) {}
+        if (btn) btn.innerText = "🎤 Iniciar Voz";
+        if (badgeMic) badgeMic.style.display = 'none';
+        sincronizarVentanaExterna('win-teleprompter');
+        mostrarToast("⏹️ Micrófono detenido");
+        return;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+    } catch (err) {
+        return alert("❌ No se pudo acceder al micrófono.\n\nHaz clic en el candado 🔒 junto a la dirección web y selecciona 'Permitir' en Micrófono.");
+    }
+
+    reconocimientoVoz = new SpeechRec();
+    reconocimientoVoz.lang = 'es-PE';
+    reconocimientoVoz.continuous = true;
+    reconocimientoVoz.interimResults = true;
+
+    let temporizadorAvance = null;
+
+    reconocimientoVoz.onstart = () => {
+        escuchandoVoz = true;
+        if (btn) btn.innerText = "⏹️ Detener";
+        if (badgeMic) badgeMic.style.display = 'inline-block';
+        sincronizarVentanaExterna('win-teleprompter');
+        mostrarToast("🎙️ Escuchando en vivo (Guión completo activo)");
+    };
+
+    reconocimientoVoz.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+            alert("❌ Permiso de micrófono denegado. Habilítalo en el candado 🔒.");
+            escuchandoVoz = false;
+        }
+    };
+
+    reconocimientoVoz.onresult = (event) => {
+        const ultimoIndice = event.results.length - 1;
+        const resultado = event.results[ultimoIndice];
+        const texto = resultado[0].transcript.toLowerCase().trim();
+
+        const boxTrans = document.getElementById('teleprompter-transcripcion');
+        if (boxTrans) boxTrans.innerText = `🎙️ "${texto}"`;
+
+        // Detectar objeciones en vivo y abrir el rebate completo correspondiente
+        if (texto.includes('no deseo') || texto.includes('cancelar') || texto.includes('ya no quiero') || texto.includes('no vivo')) {
+            mostrarAlertaRebate('4.6_REB_NO_SERVICIO');
+        } else if (texto.includes('migración') || texto.includes('cambiar equipo')) {
+            mostrarAlertaRebate('4.1_REB_MIGRA');
+        } else if (texto.includes('instalación') && texto.includes('demora')) {
+            mostrarAlertaRebate('4.2_REB_DEMORA_CAMPO');
+        } else if (texto.includes('demora') || texto.includes('espera') || texto.includes('tarde')) {
+            mostrarAlertaRebate('4.3_REB_DEMORA_VISITA');
+        } else if (texto.includes('teléfono') || texto.includes('telefonía')) {
+            mostrarAlertaRebate('4.4_REB_TELEFONIA');
+        } else if (texto.includes('repetidor')) {
+            mostrarAlertaRebate('4.5_REB_REPETIDOR');
+        }
+
+        // Avanzar el resaltado al siguiente párrafo SOLO al terminar la frase (isFinal) + 2 segundos
+        if (resultado.isFinal) {
+            const sel = document.getElementById('select-speech-guion');
+            const config = SPEECH_COMPLETOS_CONFIG[sel.value];
+            if (config && config.parrafos[parrafoActivoSpeech]) {
+                const disparadores = config.parrafos[parrafoActivoSpeech].disparaFinal || [];
+                if (disparadores.some(palabra => texto.includes(palabra)) && parrafoActivoSpeech < config.parrafos.length - 1) {
+                    clearTimeout(temporizadorAvance);
+                    temporizadorAvance = setTimeout(() => {
+                        parrafoActivoSpeech++;
+                        renderizarSpeechCompleto();
+                        sincronizarVentanaExterna('win-teleprompter');
+                    }, 2000);
+                }
+            }
+        }
+    };
+
+    reconocimientoVoz.onend = () => {
+        if (escuchandoVoz) {
+            try { reconocimientoVoz.start(); } catch (e) {}
+        }
+    };
+
+    try {
+        reconocimientoVoz.start();
+    } catch (e) {
+        mostrarToast("⚠️ Error al iniciar voz: " + e.message);
     }
 }
 
 // ============================================================================
-// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES (COMPLETOS)
+// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES Y REBATES (ÍNTREGROS)
 // ============================================================================
 function filtrarBibliotecaSpeech(categoria) {
     const cont = document.getElementById('contenedor-biblioteca-speeches');
@@ -523,27 +675,30 @@ function filtrarBibliotecaSpeech(categoria) {
     const datos = obtenerDatosParaSpeech();
     let html = "";
 
-    if (categoria === 'TODOS' || categoria !== '4. Rebates') {
+    if (categoria === 'TODOS' || categoria !== '4. Rebates ante un rechazo') {
         Object.entries(SPEECH_COMPLETOS_CONFIG).forEach(([key, item]) => {
             if (categoria !== 'TODOS' && item.categoria !== categoria) return;
+            const cuerpo = item.parrafos.map(p => `<p style="margin:6px 0;">${p.texto(datos)}</p>`).join('');
             html += `
-                <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:var(--bg-body, #f8fafc);">
-                    <div class="flex-between" style="margin-bottom:6px;">
-                        <strong style="color:#15803d;">${item.titulo}</strong>
-                        <button class="btn btn-sm btn-primary" onclick="usarSpeechEnVentana('${key}')">Abrir este Speech</button>
+                <div style="border:1px solid #cbd5e1; border-radius:8px; padding:12px; background:var(--bg-body, #f8fafc);">
+                    <div class="flex-between" style="margin-bottom:4px;">
+                        <strong style="color:#15803d; font-size:0.92rem;">${item.titulo}</strong>
+                        <button class="btn btn-sm btn-primary" onclick="usarSpeechEnVentana('${key}')">Usar con Voz</button>
                     </div>
-                    <div style="font-size:0.82rem; line-height:1.45;">${item.textoCompleto(datos)}</div>
+                    <div style="font-size:0.75rem; color:#64748b; margin-bottom:8px; font-style:italic;">${item.descripcion}</div>
+                    <div style="font-size:0.83rem; line-height:1.45;">${cuerpo}</div>
                 </div>
             `;
         });
     }
 
-    if (categoria === 'TODOS' || categoria === '4. Rebates') {
+    if (categoria === 'TODOS' || categoria === '4. Rebates ante un rechazo') {
         Object.entries(REBATES_OFICIALES).forEach(([key, reb]) => {
             html += `
-                <div style="border:1.5px solid #dc2626; border-radius:8px; padding:10px; background:#fef2f2;">
-                    <strong style="color:#b91c1c; display:block; margin-bottom:4px;">🛡️ Rebate: ${reb.titulo}</strong>
-                    <div style="font-size:0.82rem; color:#1e293b;">${reb.texto(datos)}</div>
+                <div style="border:1.5px solid #dc2626; border-radius:8px; padding:12px; background:#fef2f2;">
+                    <strong style="color:#b91c1c; display:block; font-size:0.9rem;">🛡️ ${reb.titulo}</strong>
+                    <div style="font-size:0.75rem; color:#7f1d1d; margin-bottom:6px; font-style:italic;">${reb.subtitulo}</div>
+                    <div style="font-size:0.83rem; color:#1e293b; line-height:1.45;">${reb.texto(datos)}</div>
                 </div>
             `;
         });
@@ -554,7 +709,7 @@ function filtrarBibliotecaSpeech(categoria) {
 
 function usarSpeechEnVentana(key) {
     document.getElementById('select-speech-guion').value = key;
-    renderizarSpeechCompleto();
+    reiniciarSeguimientoSpeech();
     abrirVentanaFlotante('win-teleprompter');
     mostrarToast("✅ Speech cargado");
 }
@@ -579,7 +734,7 @@ function actualizarSubcategorias() {
     const mapaSpeech = { CONFIRMA: '1.2_D1', REPROGRAMAR: '2.2_REPRO_MESA', FUERA_TOA: '2.3_REPRO_CAMPO' };
     if (mapaSpeech[cat] && document.getElementById('select-speech-guion')) {
         document.getElementById('select-speech-guion').value = mapaSpeech[cat];
-        renderizarSpeechCompleto();
+        reiniciarSeguimientoSpeech();
     }
 
     renderizarCamposDinamicos();
