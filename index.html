@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="styles.css?v=8000">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
@@ -245,18 +246,85 @@
         </main>
 
         <!-- VISTA SUPERVISOR (ADMIN) -->
-        <main id="vista-admin" class="container" style="display: none;">
-            <div class="panel">
-                <div class="flex-between">
-                    <h2>Panel de Supervisión en Vivo</h2>
-                    <div style="display:flex; gap:8px;">
-                        <input type="date" id="admin-filtro-fecha" onchange="cargarDashboardSupervisor()">
-                        <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
-                    </div>
-                </div>
-                <div id="tabla-supervision-contenedor" style="margin-top:12px;"></div>
+        <!-- VISTA SUPERVISOR (ADMIN) -->
+<main id="vista-admin" class="container" style="display: none;">
+    <section class="kpi-grid">
+        <div class="kpi-card">
+            <span class="kpi-title">TOTAL GESTIONES MESA</span>
+            <strong class="kpi-value" id="kpi-global-sots">0</strong>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">EFECTIVIDAD / CONTACTABILIDAD</span>
+            <strong class="kpi-value" id="kpi-global-efectividad">0% / 0%</strong>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">CUMPLIMIENTO META</span>
+            <strong class="kpi-value" id="kpi-global-cumplen">0 Meta / 0 Medio</strong>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">TIEMPO HABLADO PROMEDIO</span>
+            <strong class="kpi-value" id="kpi-global-cadencia">0 min prom.</strong>
+        </div>
+    </section>
+
+    <div class="panel" style="margin-bottom: 16px;">
+        <div class="flex-between" style="flex-wrap: wrap; gap: 10px;">
+            <h2 style="margin:0; border:none;">Panel de Supervisión en Vivo</h2>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="admin-modo-filtro" onchange="cambiarModoFiltroAdmin()" style="width:auto;">
+                    <option value="dia">Por Día</option>
+                    <option value="mes">Por Mes</option>
+                </select>
+                <input type="date" id="admin-filtro-fecha" onchange="cargarDashboardSupervisor()" style="width:auto;">
+                <input type="month" id="admin-filtro-mes" onchange="cargarDashboardSupervisor()" style="display:none; width:auto;">
+                <select id="admin-filtro-area" onchange="cargarDashboardSupervisor()" style="width:auto;">
+                    <option value="TODAS">Todas las Áreas</option>
+                    <option value="Instalaciones">Instalaciones</option>
+                    <option value="Migraciónes">Migraciones</option>
+                    <option value="Post Venta">Post Venta</option>
+                    <option value="Reprogramaciones">Reprogramaciones</option>
+                </select>
+                <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
+                <button class="btn btn-success" onclick="exportarReporteAdminCSV()">📊 Exportar CSV</button>
             </div>
-        </main>
+        </div>
+    </div>
+
+    <section class="form-grid-2" style="margin-bottom: 16px;">
+        <div class="panel" style="height: 260px;">
+            <canvas id="grafico-horas"></canvas>
+        </div>
+        <div class="panel" style="height: 260px;">
+            <canvas id="grafico-gestiones"></canvas>
+        </div>
+    </section>
+
+    <div class="panel" style="overflow-x: auto;">
+        <h2>Detalle de Productividad por Asesor</h2>
+        <table id="tabla-reporte-admin" style="width:100%; border-collapse:collapse; font-size:0.8rem; text-align:center;">
+            <thead>
+                <tr style="background:#14532d; color:#fff;">
+                    <th style="padding:8px;">#</th>
+                    <th style="padding:8px; text-align:left;">Asesor</th>
+                    <th style="padding:8px;">Antig.</th>
+                    <th style="padding:8px;">Mod.</th>
+                    <th style="padding:8px;">Área</th>
+                    <th>07h</th><th>08h</th><th>09h</th><th>10h</th><th>11h</th><th>12h</th><th>13h</th>
+                    <th>14h</th><th>15h</th><th>16h</th><th>17h</th><th>18h</th><th>19h</th><th>20h+</th>
+                    <th style="padding:8px;">Conf.</th>
+                    <th style="padding:8px;">No Cont.</th>
+                    <th style="padding:8px;">Rech.</th>
+                    <th style="padding:8px;">Repro.</th>
+                    <th style="padding:8px;">Total / Meta</th>
+                    <th style="padding:8px;">Min. Hablados</th>
+                    <th style="padding:8px;">Estado</th>
+                    <th style="padding:8px;">Cadencia</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-admin-body"></tbody>
+        </table>
+    </div>
+</main>
     </div>
 
     <!-- VENTANA FLOTANTE 1: SPEECH COMPLETO + SEGUIMIENTO POR VOZ EN VIVO -->
