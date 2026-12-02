@@ -1,7 +1,6 @@
 // ============================================================================
 // CONFIGURACIÓN EXACTA DE CATEGORÍAS, SUBMOTIVOS, SPEECHES Y REBATES COMPLETOS
 // ============================================================================
-
 const SUBMOTIVOS_RECHAZO = {
     RECH_NO_DESEA: [
         "Cliente indica tener problemas económicos",
@@ -87,8 +86,6 @@ const CATEGORIAS_CONFIG = {
     ]
 };
 
-// Cada speech contiene todos sus párrafos completos (se muestran TODOS juntos en pantalla
-// y el reconocimiento de voz resalta cada párrafo conforme lo vas leyendo).
 const SPEECH_COMPLETOS_CONFIG = {
     "1.1_PM3": {
         categoria: "1. Guion de Programación",
@@ -383,9 +380,6 @@ const SPEECH_COMPLETOS_CONFIG = {
     }
 };
 
-// ============================================================================
-// 4. REBATES ANTE UN RECHAZO (COMPLETOS, SIN RESUMIR NI RECORTAR)
-// ============================================================================
 const REBATES_OFICIALES = {
     "4.1_REB_MIGRA": {
         titulo: "4.1 Rebate - No desea la migración tecnológica",
