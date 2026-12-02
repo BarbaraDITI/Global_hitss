@@ -1,5 +1,93 @@
 // ============================================================================
-// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO, SPEECH COMPLETO + VOZ
+// CONFIGURACIÓN DE CATEGORÍAS Y SUBMOTIVOS DE TIPIFICACIÓN
+// ============================================================================
+const SUBMOTIVOS_RECHAZO = {
+    RECH_NO_DESEA: [
+        "Cliente indica tener problemas económicos",
+        "Cuenta con servicio de otro operador",
+        "Demora en atención, no desea esperar",
+        "Incumplimiento de fecha pactada",
+        "Motivos personales, no da razones",
+        "Mudanza o viaje",
+        "No desea recibir a personal técnico",
+        "No está de acuerdo con pago",
+        "No ha contratado ningún servicio",
+        "Requiere cambio de titularidad",
+        "Solicitó otra fecha de instalación en la venta",
+        "Técnico indujo al rechazo por mala información",
+        "Tiene propuesta de otro operador"
+    ],
+    RECH_DUPLICIDAD: [
+        "Doble SOT de diferentes puntos de venta",
+        "Doble SOT del mismo punto de venta",
+        "Se atendió con otra SOT",
+        "Se rechazó con otra SOT"
+    ],
+    RECH_FACILIDADES: [
+        "Ductos obstruidos",
+        "Dueño de casa o edificio no autoriza instalación",
+        "Sin acceso al techo, montantes u otros ambientes",
+        "Cliente solicita visita en fecha lejana"
+    ],
+    RECH_CONTACTO: [
+        "Numero equivocado, no existe o no responde"
+    ],
+    RECH_DIRECCION: [
+        "Direccion incorrecta"
+    ],
+    RECH_OFERTA: [
+        "Cliente solicito PostVenta (Adicionales, traslado)",
+        "Equipo no autorizado para venta",
+        "Paquete no es lo solicitado por el Cliente",
+        "Solicita instalación compartida para 2 direcciones",
+        "Tecnología incorrecta",
+        "Tecnología incorrecta, cliente no acepta FTTH",
+        "Tecnología incorrecta, cliente no acepta HFC",
+        "Tecnología incorrecta, se genera SOT de reemplazo",
+        "Velocidad supera capacidad de plano"
+    ],
+    RECH_SISTEMA: [
+        "Campaña mal configurada, etiquetas incorrectas Duplicidad de números o etiquetas",
+        "Mal generada, no genera reservas",
+        "Nombre del Cliente con errores NN NN NN",
+        "Sin workflow, sin tareas generadas",
+        "SOT sin customer, plano, Co_id"
+    ],
+    RECH_FRAUDE: [
+        "Cliente ya tiene un servicio activo en la misma dirección"
+    ]
+};
+
+const CATEGORIAS_CONFIG = {
+    CONFIRMA: [
+        { id: 'CONF_LLAMADA', nombre: 'Confirma visita en llamada' },
+        { id: 'CONF_ADELANTO', nombre: 'Adelanto de visita' },
+        { id: 'CONF_MANTIENE', nombre: 'Mantiene fecha programada' }
+    ],
+    CICLO: [
+        { id: 'CICLO_CONTACTO', nombre: 'Ciclo de llamadas (Falta de contacto)' }
+    ],
+    REPROGRAMAR: [
+        { id: 'REPRO_CLIENTE', nombre: 'Reprogramado por Cliente' },
+        { id: 'REPRO_CLARO', nombre: 'Reprogramado por Claro' }
+    ],
+    RECHAZOS: [
+        { id: 'RECH_NO_DESEA', nombre: 'Cliente no desea servicio' },
+        { id: 'RECH_DUPLICIDAD', nombre: 'Por duplicidad - Mesa' },
+        { id: 'RECH_FACILIDADES', nombre: 'Por facilidades técnicas del cliente - Mesa' },
+        { id: 'RECH_CONTACTO', nombre: 'Por falta de contacto - Mesa' },
+        { id: 'RECH_DIRECCION', nombre: 'Por mal ingreso de dirección - Mesa' },
+        { id: 'RECH_OFERTA', nombre: 'Por mala oferta - Mesa' },
+        { id: 'RECH_SISTEMA', nombre: 'Por SOT con errores de Sistema - Mesa' },
+        { id: 'RECH_FRAUDE', nombre: 'Por posible fraude - Mesa' }
+    ],
+    FUERA_TOA: [
+        { id: 'FTOA_GENERAL', nombre: 'Plantilla Fuera de TOA' }
+    ]
+};
+
+// ============================================================================
+// MÓDULO ADP: AUTENTICACIÓN, EXTRACTOR TOA/PREDICTIVO Y CONTROL TELEPROMPTER
 // ============================================================================
 const SUPABASE_URL = 'https://tjflvdvnsxmrkouleoyn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_-1DlkWkPrU2UeogbcApIzQ_NUVR58_4';
@@ -166,7 +254,7 @@ function sincronizarVentanaExterna(winId) {
     const doc = popup.document;
     doc.open();
     doc.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + headerTitle + '</title>');
-    doc.write('<link rel="stylesheet" href="styles.css?v=8000">');
+    doc.write('<link rel="stylesheet" href="styles.css?v=9000">');
     doc.write('<style>body{margin:0;padding:0;background:#fff;}.ext-header{background:linear-gradient(135deg,#14532d 0%,#166534 100%);color:#fff;padding:10px 14px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #d97706;position:sticky;top:0;z-index:10;}.ext-body{padding:12px;}</style>');
     doc.write('</head><body>');
     doc.write('<div class="ext-header"><span>' + headerTitle + '</span><button class="btn btn-sm btn-danger" onclick="window.close()">✕ Cerrar</button></div>');
@@ -445,7 +533,7 @@ function procesarTextoTOA() {
 }
 
 // ============================================================================
-// SPEECH COMPLETO + SEGUIMIENTO POR VOZ EN VIVO + REBATES COMPLETOS
+// CONEXIÓN CON speeches.js (TELEPROMPTER, VOZ Y BIBLIOTECA)
 // ============================================================================
 function obtenerDatosParaSpeech() {
     const c = obtenerClienteData();
@@ -462,7 +550,7 @@ function obtenerDatosParaSpeech() {
 
 function inicializarSelectorSpeech() {
     const sel = document.getElementById('select-speech-guion');
-    if (!sel) return;
+    if (!sel || typeof SPEECH_COMPLETOS_CONFIG === 'undefined') return;
     sel.innerHTML = Object.entries(SPEECH_COMPLETOS_CONFIG)
         .map(([k, v]) => `<option value="${k}">${v.titulo}</option>`).join('');
 }
@@ -475,6 +563,7 @@ function reiniciarSeguimientoSpeech() {
 
 function moverResaltadoSpeech(delta) {
     const sel = document.getElementById('select-speech-guion');
+    if (typeof SPEECH_COMPLETOS_CONFIG === 'undefined') return;
     const config = SPEECH_COMPLETOS_CONFIG[sel.value];
     if (!config) return;
     parrafoActivoSpeech = Math.max(0, Math.min(config.parrafos.length - 1, parrafoActivoSpeech + delta));
@@ -485,7 +574,7 @@ function moverResaltadoSpeech(delta) {
 function renderizarSpeechCompleto() {
     const sel = document.getElementById('select-speech-guion');
     const contenedor = document.getElementById('teleprompter-contenido');
-    if (!sel || !contenedor) return;
+    if (!sel || !contenedor || typeof SPEECH_COMPLETOS_CONFIG === 'undefined') return;
 
     const key = sel.value || "1.1_PM3";
     const config = SPEECH_COMPLETOS_CONFIG[key];
@@ -513,6 +602,7 @@ function renderizarSpeechCompleto() {
 }
 
 function mostrarAlertaRebate(rebateKeyPorDefecto) {
+    if (typeof REBATES_OFICIALES === 'undefined') return;
     const box = document.getElementById('teleprompter-rebate-box');
     const chipsContainer = document.getElementById('rebate-chips-container');
     const textoActivo = document.getElementById('rebate-texto-activo');
@@ -535,6 +625,7 @@ function mostrarAlertaRebate(rebateKeyPorDefecto) {
 }
 
 function seleccionarRebateChip(key) {
+    if (typeof REBATES_OFICIALES === 'undefined') return;
     const datos = obtenerDatosParaSpeech();
     const reb = REBATES_OFICIALES[key];
     if (reb) {
@@ -619,7 +710,7 @@ async function alternarEscuchaSpeech() {
             mostrarAlertaRebate('4.5_REB_REPETIDOR');
         }
 
-        if (resultado.isFinal) {
+        if (resultado.isFinal && typeof SPEECH_COMPLETOS_CONFIG !== 'undefined') {
             const sel = document.getElementById('select-speech-guion');
             const config = SPEECH_COMPLETOS_CONFIG[sel.value];
             if (config && config.parrafos[parrafoActivoSpeech]) {
@@ -649,12 +740,9 @@ async function alternarEscuchaSpeech() {
     }
 }
 
-// ============================================================================
-// BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES Y REBATES (ÍNTEGROS)
-// ============================================================================
 function filtrarBibliotecaSpeech(categoria) {
     const cont = document.getElementById('contenedor-biblioteca-speeches');
-    if (!cont) return;
+    if (!cont || typeof SPEECH_COMPLETOS_CONFIG === 'undefined') return;
     const datos = obtenerDatosParaSpeech();
     let html = "";
 
@@ -675,7 +763,7 @@ function filtrarBibliotecaSpeech(categoria) {
         });
     }
 
-    if (categoria === 'TODOS' || categoria === '4. Rebates ante un rechazo') {
+    if ((categoria === 'TODOS' || categoria === '4. Rebates ante un rechazo') && typeof REBATES_OFICIALES !== 'undefined') {
         Object.entries(REBATES_OFICIALES).forEach(([key, reb]) => {
             html += `
                 <div style="border:1.5px solid #dc2626; border-radius:8px; padding:12px; background:#fef2f2;">
