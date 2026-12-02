@@ -1,5 +1,5 @@
 // ============================================================================
-// MÓDULO ADMINISTRADOR / SUPERVISOR (TIEMPO REAL Y REGLAS KPI)
+// MÓDULO ADMINISTRADOR / SUPERVISOR (BLINDADO CONTRA ELEMENTOS FALTANTES)
 // ============================================================================
 let chartHorasInstance = null;
 let chartGestionesInstance = null;
@@ -16,9 +16,12 @@ function iniciarRealtimeSupervisor() {
 }
 
 function cambiarModoFiltroAdmin() {
-    const modo = document.getElementById('admin-modo-filtro').value;
-    document.getElementById('admin-filtro-fecha').style.display = modo === 'dia' ? 'inline-block' : 'none';
-    document.getElementById('admin-filtro-mes').style.display = modo === 'mes' ? 'inline-block' : 'none';
+    const elModo = document.getElementById('admin-modo-filtro');
+    const modo = elModo ? elModo.value : 'dia';
+    const elFecha = document.getElementById('admin-filtro-fecha');
+    const elMes = document.getElementById('admin-filtro-mes');
+    if (elFecha) elFecha.style.display = modo === 'dia' ? 'inline-block' : 'none';
+    if (elMes) elMes.style.display = modo === 'mes' ? 'inline-block' : 'none';
     cargarDashboardSupervisor();
 }
 
@@ -35,13 +38,15 @@ async function obtenerTodasLasGestionesFiltradas(modo) {
     let desde = 0;
     const paso = 1000;
 
+    const fechaFiltro = document.getElementById('admin-filtro-fecha')?.value || obtenerFechaLima();
+    const mesFiltro = document.getElementById('admin-filtro-mes')?.value || fechaFiltro.slice(0, 7);
+
     while (true) {
         let q = supabaseClient.from('gestiones_sot').select('*').range(desde, desde + paso - 1);
         if (modo === 'dia') {
-            q = q.eq('fecha_gestion', document.getElementById('admin-filtro-fecha').value);
+            q = q.eq('fecha_gestion', fechaFiltro);
         } else if (modo === 'mes') {
-            const mes = document.getElementById('admin-filtro-mes').value;
-            q = q.gte('fecha_gestion', `${mes}-01`).lte('fecha_gestion', `${mes}-31`);
+            q = q.gte('fecha_gestion', `${mesFiltro}-01`).lte('fecha_gestion', `${mesFiltro}-31`);
         }
 
         const { data, error } = await q;
@@ -54,8 +59,10 @@ async function obtenerTodasLasGestionesFiltradas(modo) {
 }
 
 async function cargarDashboardSupervisor() {
-    const modo = document.getElementById('admin-modo-filtro').value;
-    const filtroArea = document.getElementById('admin-filtro-area').value;
+    iniciarRealtimeSupervisor();
+
+    const modo = document.getElementById('admin-modo-filtro')?.value || 'dia';
+    const filtroArea = document.getElementById('admin-filtro-area')?.value || 'TODAS';
 
     let queryAsesores = supabaseClient.from('usuarios').select('*').eq('rol', 'ADP').eq('activo', true);
     if (filtroArea !== 'TODAS') queryAsesores = queryAsesores.eq('area', filtroArea);
@@ -107,31 +114,35 @@ async function cargarDashboardSupervisor() {
         ? Math.round(filasProcesadas.reduce((a, f) => a + f.minHablados, 0) / filasProcesadas.length)
         : 0;
 
-    document.getElementById('kpi-global-sots').innerText = totalMesa.toLocaleString('es-PE');
-    document.getElementById('kpi-global-efectividad').innerText = `${pctConf}% / ${pctContactabilidad}%`;
-    document.getElementById('kpi-global-cumplen').innerText = `${totalCumplenMeta} Meta / ${totalMedio} Medio`;
-    document.getElementById('kpi-global-cadencia').innerText = `${promMinHablados} min prom.`;
+    const setTexto = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+    setTexto('kpi-global-sots', totalMesa.toLocaleString('es-PE'));
+    setTexto('kpi-global-efectividad', `${pctConf}% / ${pctContactabilidad}%`);
+    setTexto('kpi-global-cumplen', `${totalCumplenMeta} Meta / ${totalMedio} Medio`);
+    setTexto('kpi-global-cadencia', `${promMinHablados} min prom.`);
 
     renderizarGraficasAdmin(filasProcesadas, { totalConf, totalNoCont, totalRech, totalRepro });
 
-    document.getElementById('tabla-admin-body').innerHTML = filasProcesadas.map((f, idx) => `
-        <tr>
-            <td><strong>#${idx + 1}</strong></td>
-            <td>${f.adp.nombre_completo}</td>
-            <td>${calcularMesesAntiguedad(f.adp.fecha_ingreso)}</td>
-            <td>${f.adp.modalidad === 'Full Time' ? 'FT' : 'PT'}</td>
-            <td>${f.adp.area}</td>
-            ${f.horas.map(c => `<td>${c > 0 ? c : ''}</td>`).join('')}
-            <td><strong>${f.conf}</strong></td>
-            <td>${f.noCont}</td>
-            <td>${f.rech}</td>
-            <td>${f.repro}</td>
-            <td><strong>${f.total}</strong> / ${f.estadoRend.metaReferencia}</td>
-            <td><strong>${f.minHablados}</strong> / ${f.metaMin}m</td>
-            <td><span style="background:${f.estadoRend.color}20; color:${f.estadoRend.color}; padding:3px 7px; border-radius:5px; font-weight:700;">${f.estadoRend.texto}</span></td>
-            <td>${f.cadenciaMin ? `${f.cadenciaMin}m` : '-'}</td>
-        </tr>
-    `).join('');
+    const tbody = document.getElementById('tabla-admin-body');
+    if (tbody) {
+        tbody.innerHTML = filasProcesadas.map((f, idx) => `
+            <tr>
+                <td><strong>#${idx + 1}</strong></td>
+                <td>${f.adp.nombre_completo}</td>
+                <td>${calcularMesesAntiguedad(f.adp.fecha_ingreso)}</td>
+                <td>${f.adp.modalidad === 'Full Time' ? 'FT' : 'PT'}</td>
+                <td>${f.adp.area}</td>
+                ${f.horas.map(c => `<td>${c > 0 ? c : ''}</td>`).join('')}
+                <td><strong>${f.conf}</strong></td>
+                <td>${f.noCont}</td>
+                <td>${f.rech}</td>
+                <td>${f.repro}</td>
+                <td><strong>${f.total}</strong> / ${f.estadoRend.metaReferencia}</td>
+                <td><strong>${f.minHablados}</strong> / ${f.metaMin}m</td>
+                <td><span style="background:${f.estadoRend.color}20; color:${f.estadoRend.color}; padding:3px 7px; border-radius:5px; font-weight:700;">${f.estadoRend.texto}</span></td>
+                <td>${f.cadenciaMin ? `${f.cadenciaMin}m` : '-'}</td>
+            </tr>
+        `).join('');
+    }
 }
 
 function renderizarGraficasAdmin(filas, totalesGestion) {
@@ -139,28 +150,33 @@ function renderizarGraficasAdmin(filas, totalesGestion) {
     const etiquetasHoras = ['07h','08h','09h','10h','11h','12h','13h','14h','15h','16h','17h','18h','19h','20h+'];
     const sumaPorHora = etiquetasHoras.map((_, i) => filas.reduce((acc, f) => acc + f.horas[i], 0));
 
-    const ctxHoras = document.getElementById('grafico-horas').getContext('2d');
-    if (chartHorasInstance) chartHorasInstance.destroy();
-    chartHorasInstance = new Chart(ctxHoras, {
-        type: 'bar',
-        data: { labels: etiquetasHoras, datasets: [{ label: 'SOTs por Hora', data: sumaPorHora, backgroundColor: '#14532d', borderRadius: 5 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: '🎄 Producción por Franja Horaria' } } }
-    });
+    const canvasHoras = document.getElementById('grafico-horas');
+    if (canvasHoras) {
+        if (chartHorasInstance) chartHorasInstance.destroy();
+        chartHorasInstance = new Chart(canvasHoras.getContext('2d'), {
+            type: 'bar',
+            data: { labels: etiquetasHoras, datasets: [{ label: 'SOTs por Hora', data: sumaPorHora, backgroundColor: '#14532d', borderRadius: 5 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: '🎄 Producción por Franja Horaria' } } }
+        });
+    }
 
-    const ctxGest = document.getElementById('grafico-gestiones').getContext('2d');
-    if (chartGestionesInstance) chartGestionesInstance.destroy();
-    chartGestionesInstance = new Chart(ctxGest, {
-        type: 'doughnut',
-        data: {
-            labels: ['CONFIRMO', 'NO CONTESTA', 'RECHAZADO', 'REPROGRAMADO'],
-            datasets: [{ data: [totalesGestion.totalConf, totalesGestion.totalNoCont, totalesGestion.totalRech, totalesGestion.totalRepro], backgroundColor: ['#15803d', '#d97706', '#b91c1c', '#2563eb'] }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: '📊 Distribución de Resultados' } } }
-    });
+    const canvasGest = document.getElementById('grafico-gestiones');
+    if (canvasGest) {
+        if (chartGestionesInstance) chartGestionesInstance.destroy();
+        chartGestionesInstance = new Chart(canvasGest.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['CONFIRMO', 'NO CONTESTA', 'RECHAZADO', 'REPROGRAMADO'],
+                datasets: [{ data: [totalesGestion.totalConf, totalesGestion.totalNoCont, totalesGestion.totalRech, totalesGestion.totalRepro], backgroundColor: ['#15803d', '#d97706', '#b91c1c', '#2563eb'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: '📊 Distribución de Resultados' } } }
+        });
+    }
 }
 
 function exportarReporteAdminCSV() {
     const tabla = document.getElementById('tabla-reporte-admin');
+    if (!tabla) return;
     let csv = [];
     for (let row of tabla.rows) {
         csv.push(Array.from(row.cells).map(c => `"${c.innerText.replace(/\n/g, ' ')}"`).join(','));
