@@ -1,5 +1,5 @@
 // ============================================================================
-// CONFIGURACIÓN EXACTA DE CATEGORÍAS, SUBMOTIVOS DE RECHAZO Y SPEECHES
+// CONFIGURACIÓN EXACTA DE CATEGORÍAS, SUBMOTIVOS, SPEECHES Y REBATES COMPLETOS
 // ============================================================================
 
 const SUBMOTIVOS_RECHAZO = {
@@ -87,187 +87,344 @@ const CATEGORIAS_CONFIG = {
     ]
 };
 
+// Cada speech contiene todos sus párrafos completos (se muestran TODOS juntos en pantalla
+// y el reconocimiento de voz resalta cada párrafo conforme lo vas leyendo).
 const SPEECH_COMPLETOS_CONFIG = {
     "1.1_PM3": {
-        categoria: "1. Programación",
+        categoria: "1. Guion de Programación",
         titulo: "1.1 PM3 - No confirmaron fecha",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con el/la titular <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. MOTIVO Y VALIDACIÓN DE PAQUETE / DIRECCIÓN:</strong><br>
-            Le llamamos porque intentamos comunicarnos anteriormente sin éxito respecto a su solicitud de <strong>${d.subTipo}</strong>. ¿Nos confirma su disponibilidad para recibir al técnico hoy o mañana en los rangos de 9:00 AM a 1:00 PM o de 2:00 PM a 6:00 PM?<br>
-            🔸 <em>Validar paquete contratado:</em> Internet / Repetidores / Decodificadores (1 TV mín.) / Telefonía / Liga 1MAX.<br>
-            📍 <em>Confirmar dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE Y MAYOR DE EDAD:</strong><br>
-            Recuerde que si usted no estará presente en el domicilio, puede dejar a una persona mayor de edad con su documento de identidad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias por su tiempo. ¡Que tenga un excelente día!</p>
-        `
+        descripcion: "Clientes que no confirmaron fecha de instalación ni por WhatsApp ni por llamada.",
+        parrafos: [
+            {
+                disparaFinal: ["programación de claro", "comunico con"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?`
+            },
+            {
+                disparaFinal: ["disponibilidad", "6pm", "6 de la tarde"],
+                texto: (d) => `Le llamamos porque intentamos comunicarnos con usted anteriormente sin éxito, respecto a su solicitud (<strong>${d.subTipo}</strong>). ¿Nos podría confirmar su disponibilidad para el día de hoy o mañana en el rango de (verificar disponibilidad de franja 9AM a 1pm o de 2PM a 6PM)?`
+            },
+            {
+                disparaFinal: ["telefonía", "liga 1", "televisor"],
+                texto: (d) => `El paquete contratado es:<br>
+                🔸 Internet (velocidad) y (cantidad) repetidor(es) (Validar si figura dentro del plan)<br>
+                🔸 (cantidad) decodificadores. Debe contar con el (los) televisor(es) para validar la señal de cable. (IMPORTANTE - 1 TV como mínimo para probar el servicio)<br>
+                🔸 Telefonía<br>
+                🔸 Liga 1MAX (Validar si figura dentro del plan)`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "1.2_D1": {
-        categoria: "1. Programación",
+        categoria: "1. Guion de Programación",
         titulo: "1.2 D+1 - Instalaciones / Migraciones",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. MOTIVO Y VALIDACIÓN DE PAQUETE / DIRECCIÓN:</strong><br>
-            Le llamamos para confirmar su visita de instalación/migración programada para el día de mañana <strong>${d.fechaFranja}</strong>. ¿Nos confirma su disponibilidad en ese horario?<br>
-            🔸 <em>Validar servicios:</em> Internet / Repetidores / Decos (1 TV mín.) / Telefonía / Liga 1MAX.<br>
-            📍 <em>Confirmar dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE Y MAYOR DE EDAD:</strong><br>
-            Si usted no se encuentra en casa, puede dejar a una persona mayor de edad para recibir al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias por atender nuestra llamada. ¡Que tenga un buen día!</p>
-        `
+        descripcion: "Clientes que tienen instalación programada para el día siguiente y que no han confirmado por WhatsApp.",
+        parrafos: [
+            {
+                disparaFinal: ["disponibilidad", "6pm"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Le llamamos para confirmar su instalación/migración programada para el día de mañana <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM). ¿Nos confirma su disponibilidad?`
+            },
+            {
+                disparaFinal: ["telefonía", "liga 1", "televisor"],
+                texto: (d) => `El paquete contratado es:<br>
+                🔸 Internet (velocidad) y (cantidad) repetidor(es) (Validar si figura dentro del plan)<br>
+                🔸 (cantidad) decodificadores. Debe contar con el (los) televisor(es) para validar la señal de cable. (IMPORTANTE - 1 TV como mínimo para probar el servicio)<br>
+                🔸 Telefonía<br>
+                🔸 Liga 1MAX (Validar si figura dentro del plan)`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "1.3_PV": {
-        categoria: "1. Programación",
-        titulo: "1.3 D+1 / PV Senior (Post-Venta)",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. VALIDACIÓN POST-VENTA, EQUIPOS Y DISTRITO:</strong><br>
-            Le llamamos por su solicitud de <strong>${d.subTipo}</strong> programada para mañana <strong>${d.fechaFranja}</strong>. ¿Nos confirma su disponibilidad?<br>
-            🔸 <em>CATV:</em> Confirmar modelo de deco (HD, DVR, BÁSICO HD, IPTV).<br>
-            🔸 <em>Si es TRASLADO EXTERNO:</em> Validar que cuente con los equipos en la nueva dirección (si no los tiene, rechazar y solicitar llamar al 123).<br>
-            📍 <em>Dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE DE VISITA:</strong><br>
-            Puede dejar a una persona mayor de edad para atender al técnico. Su visita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias. ¡Que tenga un buen día!</p>
-        `
+        categoria: "1. Guion de Programación",
+        titulo: "1.3 D+1 / PV Senior",
+        descripcion: "Clientes que tienen su servicio de atención programada para el día siguiente y que no han confirmado por WhatsApp.",
+        parrafos: [
+            {
+                disparaFinal: ["disponibilidad", "6pm"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Le llamamos por la solicitud de (<strong>${d.subTipo}</strong>). Su visita está programada para el día de mañana <strong>${d.fechaFranja}</strong> en la franja horaria de (9AM a 1pm / de 2PM a 6PM). ¿Nos confirma su disponibilidad?`
+            },
+            {
+                disparaFinal: ["iptv", "123", "reposición"],
+                texto: (d) => `En caso de tener servicio CATV:<br>
+                Me confirma si el decodificador solicitado es (indicar cantidad y modelo: HD, DVR, BASICO HD, IPTV).<br>
+                <em>(Si es TRASLADO EXTERNO, validar si tiene los equipos en la nueva dirección. Si ya no los cuenta, aplicar proceso de rechazo e indicarle que debe llamar al 123 para reposición).</em>`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "1.4_ADELANTO": {
-        categoria: "1. Programación",
-        titulo: "1.4 Adelanto de Visita",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes, le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. PROPUESTA DE ADELANTO, TECNOLOGÍA Y DISTRITO:</strong><br>
-            Contamos con disponibilidad técnica más cercana y nos comunicamos para consultarle si desea adelantar su visita para el día <strong>${d.fechaFranja}</strong>.<br>
-            🔸 <em>Validar:</em> Tecnología (Fibra Óptica / Coaxial) y paquete contratado.<br>
-            📍 <em>Dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE Y ACTUALIZACIÓN:</strong><br>
-            De aceptar el adelanto, actualizamos su cita inmediatamente. Recuerde que puede dejar a una persona mayor de edad. Su visita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias. ¡Que tenga un buen día!</p>
-        `
+        categoria: "1. Guion de Programación",
+        titulo: "1.4 Adelanto",
+        descripcion: "Buscar clientes agendados a más de 2 días de programación para completar trabajos a los técnicos.",
+        parrafos: [
+            {
+                disparaFinal: ["comunico con", "programación de claro"],
+                texto: (d) => `Buenas noches, le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?`
+            },
+            {
+                disparaFinal: ["fibra óptica", "coaxial", "disponibilidad"],
+                texto: (d) => `Nos comunicamos respecto a su visita técnica programada para el día (fecha original). Sin embargo, contamos con una disponibilidad más cercana y queremos consultarle si desea adelantar la atención para el día <strong>${d.fechaFranja}</strong> en la franja horaria de (9AM a 1pm / de 2PM a 6PM). ¿Nos podría confirmar si tiene disponibilidad?<br><br>
+                De aceptar el adelanto, actualizaremos inmediatamente la programación. Le informamos que la tecnología a instalarse es: Fibra Coaxial / Fibra Óptica.`
+            },
+            {
+                disparaFinal: ["telefonía", "liga 1"],
+                texto: (d) => `El paquete contratado es:<br>
+                🔸 Internet (velocidad) y (cantidad) repetidor(es) (Validar si figura dentro del plan)<br>
+                🔸 (cantidad) decodificadores. Debe contar con el (los) televisor(es) para validar la señal de cable. (IMPORTANTE - 1 TV como mínimo para probar el servicio)<br>
+                🔸 Telefonía<br>
+                🔸 Liga 1MAX (Validar si figura dentro del plan)`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "1.5_AM0": {
-        categoria: "1. Programación",
-        titulo: "1.5 AM0 (7:00am - 7:30am)",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. OFERTA AM0, PAQUETE Y DISTRITO:</strong><br>
-            Contamos con disponibilidad prioritaria para mañana a primera hora, entre las <strong>7:00 y 7:30 AM</strong>. ¿Nos confirma si puede recibir a nuestro técnico en ese horario?<br>
-            📍 <em>Validar paquete y dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE AM0:</strong><br>
-            Puede dejar a una persona mayor de edad para atender la visita. Su cita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias. ¡Que tenga un buen día!</p>
-        `
+        categoria: "1. Guion de Programación",
+        titulo: "1.5 AM0 (7am a 9am)",
+        descripcion: "Buscamos adelantar trabajos de instalación para el día siguiente en la franja de 7am a 9am.",
+        parrafos: [
+            {
+                disparaFinal: ["inmediatamente la programación", "7:30"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Nos comunicamos respecto a su visita técnica programada para el día (fecha original). Sin embargo, contamos con disponibilidad para el día de mañana entre 7 y 7:30am. ¿Nos podría confirmar si tiene disponibilidad para recibir a nuestro técnico? De aceptar la visita, actualizaremos inmediatamente la programación.`
+            },
+            {
+                disparaFinal: ["telefonía", "liga 1"],
+                texto: (d) => `El paquete contratado es:<br>
+                🔸 Internet (velocidad) y (cantidad) repetidor(es) (Validar si figura dentro del plan)<br>
+                🔸 (cantidad) decodificadores. Debe contar con el (los) televisor(es) para validar la señal de cable. (IMPORTANTE - 1 TV como mínimo para probar el servicio)<br>
+                🔸 Telefonía<br>
+                🔸 Liga 1MAX (Validar si figura dentro del plan)`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (7 a 7:30am / 9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "1.6_REPRO_AUTO": {
-        categoria: "1. Programación",
-        titulo: "1.6 Reprogramación Automática",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. DISCULPAS, NUEVA FECHA Y DISTRITO:</strong><br>
-            En primer lugar le ofrecemos nuestras disculpas por no haber podido cumplir con la visita pactada anteriormente. ¿Nos podría recibir hoy o mañana en el rango <strong>${d.fechaFranja}</strong>?<br>
-            📍 <em>Validar paquete y dirección:</em> <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.</p>
-            <p><strong>3. CIERRE:</strong><br>
-            Puede dejar a una persona mayor de edad para recibir al técnico. Su visita queda confirmada para el <strong>${d.fechaFranja}</strong>. Muchas gracias por su comprensión. ¡Que tenga un buen día!</p>
-        `
+        categoria: "1. Guion de Programación",
+        titulo: "1.6 Reprogramación automática",
+        descripcion: "Clientes a los que no llegamos en el día en que su instalación fue programada.",
+        parrafos: [
+            {
+                disparaFinal: ["visita pactada", "6pm"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?<br><br>
+                Le llamamos por la visita técnica programada para el día (fecha original), le ofrecemos nuestras disculpas por no haber cumplido con la visita pactada.<br><br>
+                Quisiéramos coordinar con usted una nueva fecha para su visita. ¿Nos podría recibir el día de hoy / mañana en el rango horario (7 a 7:30am / 9AM a 1pm / de 2PM a 6PM)?`
+            },
+            {
+                disparaFinal: ["telefonía", "liga 1"],
+                texto: (d) => `El paquete contratado es:<br>
+                🔸 Internet (velocidad) y (cantidad) repetidor(es) (Validar si figura dentro del plan)<br>
+                🔸 (cantidad) decodificadores. Debe contar con el (los) televisor(es) para validar la señal de cable. (IMPORTANTE - 1 TV como mínimo para probar el servicio)<br>
+                🔸 Telefonía<br>
+                🔸 Liga 1MAX (Validar si figura dentro del plan)`
+            },
+            {
+                disparaFinal: ["distrito", "instalación es"],
+                texto: (d) => `La Dirección para la instalación es: <strong>${d.direccion}</strong> en el distrito de <strong>${d.distrito}</strong>.`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `Si usted no estará presente, puede dejar a una persona mayor de edad para atender al técnico. Perfecto, su visita queda confirmada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM).<br><br>Muchas gracias. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "2.1_RECONFIRMA": {
-        categoria: "2. Seguimiento",
-        titulo: "2.1 Reconfirmación de Visita (Mismo día)",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. RECONFIRMACIÓN DE VISITA DE HOY:</strong><br>
-            Le llamamos para reconfirmar su visita técnica programada para el día de hoy en el rango horario de <strong>${d.fechaFranja}</strong>. ¿Se encuentra disponible para recibir al técnico?</p>
-            <p><strong>3. CIERRE SEGÚN RESPUESTA:</strong><br>
-            🔸 <strong>Si SÍ confirma:</strong> Muchas gracias por su confirmación, nuestro técnico se estará acercando dentro de dicho rango horario. Recuerde dejar a un mayor de edad si usted sale. ¡Que tenga un buen día!<br>
-            🔸 <strong>Si NO puede hoy:</strong> Pasar a Reprogramación en Mesa (2.2) o aplicar Rebate.</p>
-        `
+        categoria: "2. Guion de Seguimiento",
+        titulo: "2.1 Reconfirmación de visita",
+        descripcion: "Buscamos reconfirmar el mismo día de la visita.",
+        parrafos: [
+            {
+                disparaFinal: ["rango horario", "6pm"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Le llamamos para reconfirmar su visita programada para el día de hoy en el rango horario de (9AM a 1pm / de 2PM a 6PM).`
+            },
+            {
+                disparaFinal: ["buen día", "rebate"],
+                texto: (d) => `🔸 <strong>Respuesta SÍ:</strong> Muchas gracias por su confirmación, nuestro técnico se estará acercando en dicho rango horario. ¡Que tenga un buen día!<br>
+                🔸 <strong>Respuesta NO:</strong> Speech de reprogramación (ITEM 2.2) o rechazo (ITEM 4 - REBATE).`
+            }
+        ]
     },
     "2.2_REPRO_MESA": {
-        categoria: "2. Seguimiento",
-        titulo: "2.2 Reprogramación en Mesa",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. CONSULTA DE DISPONIBILIDAD:</strong><br>
-            Le llamamos respecto a su solicitud de <strong>${d.subTipo}</strong> programada para el <strong>${d.fechaFranja}</strong>. ¿Nos confirma si podrá recibir a nuestro personal técnico?</p>
-            <p><strong>3. CIERRE / NUEVA FECHA:</strong><br>
-            🔸 <strong>Si SÍ:</strong> Su visita queda programada para el <strong>${d.fechaFranja}</strong>. ¡Que tenga un buen día!<br>
-            🔸 <strong>Si NO:</strong> Lamentamos no poder atenderlo en este horario, ¿para qué fecha y rango horario (9AM-1PM / 2PM-6PM) desea reprogramar su visita? Perfecto, queda agendada para el <strong>${d.fechaFranja}</strong>. ¡Que tenga un buen día!</p>
-        `
+        categoria: "2. Guion de Seguimiento",
+        titulo: "2.2 Reprogramación en mesa",
+        descripcion: "Cliente solicita reprogramar fecha de instalación en llamada previa a la visita.",
+        parrafos: [
+            {
+                disparaFinal: ["disponibilidad", "6pm"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Le llamamos para confirmar su instalación/migración programada para el <strong>${d.fechaFranja}</strong>, en horario (9AM a 1pm / de 2PM a 6PM). ¿Nos confirma su disponibilidad?`
+            },
+            {
+                disparaFinal: ["buen día", "por favor"],
+                texto: (d) => `🔸 <strong>Respuesta SÍ:</strong> De acuerdo, su visita queda programada para el <strong>${d.fechaFranja}</strong> en el rango (9AM a 1pm / de 2PM a 6PM). Muchas gracias por su atención. ¡Que tenga un buen día!<br>
+                🔸 <strong>Respuesta NO:</strong> Lamentamos no poder atenderla el día de hoy, ¿nos podría indicar si mañana en el rango (9AM a 1pm / de 2PM a 6PM) podría recibir a nuestro técnico por favor?`
+            }
+        ]
     },
     "2.3_REPRO_CAMPO": {
-        categoria: "2. Seguimiento",
-        titulo: "2.3 Reprogramación en Campo",
-        textoCompleto: (d) => `
-            <p><strong>1. SALUDO Y PRESENTACIÓN:</strong><br>
-            Buenas noches/tardes. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>?</p>
-            <p><strong>2. CONSULTA DE MOTIVO EN PUERTA:</strong><br>
-            Le llamamos por la solicitud de <strong>${d.subTipo}</strong>. Nuestro técnico en campo nos informa que no es posible atenderlo en este momento, ¿nos podría indicar por favor el motivo?</p>
-            <p><strong>3. REAGENDAMIENTO Y CIERRE:</strong><br>
-            De acuerdo, ¿podemos programar una nueva visita para el día <strong>${d.fechaFranja}</strong>? Recuerde que puede dejar a una persona mayor de edad para recibir al técnico. Su nueva visita queda agendada. Muchas gracias. ¡Que tenga un buen día!</p>
-        `
+        categoria: "2. Guion de Seguimiento",
+        titulo: "2.3 Reprogramación en campo",
+        descripcion: "Cliente solicita reprogramar fecha de instalación cuando el técnico está en la puerta del lugar de instalación.",
+        parrafos: [
+            {
+                disparaFinal: ["motivo", "momento"],
+                texto: (d) => `Buenas noches. Le saluda <strong>${d.asesor}</strong> de parte del área de programación de Claro. ¿Me comunico con <strong>${d.cliente}</strong>? Le llamamos por la solicitud de (<strong>${d.subTipo}</strong>). Nuestro técnico nos informa que no es posible atenderlo en este momento, ¿nos podría indicar por favor el motivo?`
+            },
+            {
+                disparaFinal: ["buen día", "muchas gracias"],
+                texto: (d) => `De acuerdo, ¿podemos programar una nueva visita el día de hoy por la (tarde)? (o según disponibilidad del cliente). Su nueva visita queda agendada para el día <strong>${d.fechaFranja}</strong> en el rango (9AM a 1pm / de 2PM a 6PM). Muchas gracias por su atención. ¡Que tenga un buen día!`
+            }
+        ]
     },
     "3.1_VAL_INST": {
-        categoria: "3. Validación",
+        categoria: "3. Speech de Validación",
         titulo: "3.1 Validación - Instalaciones",
-        textoCompleto: (d) => `
-            <p><strong>1. PRESENTACIÓN Y GRABACIÓN:</strong><br>
-            Buenas noches/tardes, le saluda <strong>${d.asesor}</strong> por encargo de la empresa Claro, le llamamos para validar si la instalación se realizó correctamente. Por su seguridad esta llamada está siendo grabada hoy <strong>${d.fechaHoy}</strong>. Por favor, indíqueme sus Nombres y Apellidos Completos y su número de DNI.</p>
-            <p><strong>2. CONFORMIDAD DEL SERVICIO Y REPETIDOR:</strong><br>
-            ¿El servicio de Internet, Cable y Telefonía quedó funcionando todo conforme?<br>
-            🔸 <em>Si lleva REPETIDOR:</em> Verificar en pantalla <strong>Incognito ACS</strong> el repetidor validado y confirmar su correcto funcionamiento.</p>
-            <p><strong>3. CIERRE DE VALIDACIÓN:</strong><br>
-            🔸 <strong>Sí conforme:</strong> Continuamos con la validación exitosa. Muchas gracias por su tiempo, ¡que tenga un buen día!<br>
-            🔸 <strong>No conforme:</strong> Procedemos con el rechazo de la validación, ¿cuál es el motivo de la inconformidad?</p>
-        `
+        descripcion: "Validación de la llamada tras una instalación.",
+        parrafos: [
+            {
+                disparaFinal: ["dni", "grabada"],
+                texto: (d) => `Buenas noches, le saluda <strong>${d.asesor}</strong> por encargo de la empresa Claro, le llamamos para validar si la instalación se realizó correctamente.<br><br>
+                Por su seguridad esta llamada está siendo grabada el <strong>${d.fechaHoy}</strong>. Indíqueme sus Nombres y Apellidos Completos y su DNI.`
+            },
+            {
+                disparaFinal: ["funcionamiento", "conforme"],
+                texto: (d) => `Por favor confírmenos si el servicio de Internet, Cable y Telefonía ¿está todo conforme? (La pregunta es en base al plan contratado)<br><br>
+                (Preguntar en caso el plan contenga la instalación de "REPETIDOR"): ¿Por favor me confirma si está conforme la instalación de "REPETIDOR" y pudo verificar su adecuado funcionamiento?`
+            },
+            {
+                disparaFinal: ["buen día", "incognito"],
+                texto: (d) => `🔸 <strong>Respuesta Sí:</strong> Continuar validación.<br>
+                🔸 <strong>Respuesta No:</strong> Rechazamos, ¿cuál es el motivo?<br><br>
+                Muchas gracias, ¡Que tenga un buen día!<br><br>
+                <em>Nota: Por alta demanda se agotó el stock del repetidor, en su domicilio la cobertura le permitirá cubrir sin repetidor.</em><br>
+                <strong>Importante (VER 1.3):</strong> Al realizar la pregunta de confirmación del repetidor, es obligatorio mostrar la pantalla de Incognito ACS resaltando o seleccionando el repetidor validado.`
+            }
+        ]
     },
     "3.2_VAL_MANT": {
-        categoria: "3. Validación",
+        categoria: "3. Speech de Validación",
         titulo: "3.2 Validación - Mantenimiento",
-        textoCompleto: (d) => `
-            <p><strong>1. PRESENTACIÓN Y GRABACIÓN:</strong><br>
-            Buenas noches/tardes, le saluda <strong>${d.asesor}</strong> por encargo de Claro, le llamamos para validar la atención de mantenimiento de su servicio. Por su seguridad esta llamada está siendo grabada hoy <strong>${d.fechaHoy}</strong>. Indíqueme sus Nombres y Apellidos Completos y su DNI.</p>
-            <p><strong>2. SOLUCIÓN TÉCNICA:</strong><br>
-            ¿El técnico logró solucionar el inconveniente y su servicio está funcionando todo conforme? (Validar repetidor en Incognito ACS si aplica).</p>
-            <p><strong>3. CIERRE:</strong><br>
-            Muchas gracias por confirmar. ¡Que tenga un excelente día!</p>
-        `
+        descripcion: "Validación de la llamada tras una atención de mantenimiento.",
+        parrafos: [
+            {
+                disparaFinal: ["dni", "grabada"],
+                texto: (d) => `Buenas noches, le saluda <strong>${d.asesor}</strong> por encargo de Claro, le llamamos para validar la atención de mantenimiento del servicio.<br><br>
+                Por su seguridad esta llamada está siendo grabada el <strong>${d.fechaHoy}</strong>. Indíqueme sus Nombres y Apellidos Completos y su DNI.`
+            },
+            {
+                disparaFinal: ["funcionamiento", "conforme"],
+                texto: (d) => `Por favor confírmenos si el técnico logró solucionar el servicio de Internet, Cable y Telefonía y si todo está conforme. (La pregunta es en base al problema con el servicio contratado)<br><br>
+                (Preguntar en caso el plan contenga la instalación de "REPETIDOR"): ¿Por favor me confirma si está conforme la instalación de "REPETIDOR" y pudo verificar su adecuado funcionamiento?`
+            },
+            {
+                disparaFinal: ["buen día", "incognito"],
+                texto: (d) => `🔸 <strong>Respuesta Sí:</strong> Continuar validación.<br>
+                🔸 <strong>Respuesta No:</strong> Rechazamos.<br><br>
+                Muchas gracias, ¡Que tenga un buen día!<br><br>
+                <strong>Importante (VER 1.3):</strong> Al realizar la pregunta de confirmación del repetidor, es obligatorio mostrar la pantalla de Incognito ACS resaltando o seleccionando el repetidor validado.`
+            }
+        ]
     },
     "3.3_VAL_PV": {
-        categoria: "3. Validación",
-        titulo: "3.3 Validación - Post-Venta",
-        textoCompleto: (d) => `
-            <p><strong>1. PRESENTACIÓN Y GRABACIÓN:</strong><br>
-            Buenas noches/tardes, le saluda <strong>${d.asesor}</strong> por encargo de Claro, le llamamos para validar la atención de post-venta realizada en su domicilio. Por su seguridad esta llamada está siendo grabada hoy <strong>${d.fechaHoy}</strong>. Indíqueme sus Nombres y Apellidos Completos y su DNI.</p>
-            <p><strong>2. CONFORMIDAD DEL SERVICIO:</strong><br>
-            ¿El cambio/traslado quedó operativo y todo conforme? (Validar repetidor en Incognito ACS si aplica).</p>
-            <p><strong>3. CIERRE:</strong><br>
-            Muchas gracias por su tiempo. ¡Que tenga un buen día!</p>
-        `
+        categoria: "3. Speech de Validación",
+        titulo: "3.3 Validación - Post-venta",
+        descripcion: "Validación de la llamada tras una atención de post-venta.",
+        parrafos: [
+            {
+                disparaFinal: ["dni", "grabada"],
+                texto: (d) => `Buenas noches, le saluda <strong>${d.asesor}</strong> por encargo de Claro, le llamamos para validar la atención de post-venta realizada (cambio de plan, etc.).<br><br>
+                Por su seguridad esta llamada está siendo grabada el <strong>${d.fechaHoy}</strong>. Indíqueme sus Nombres y Apellidos Completos y su DNI.`
+            },
+            {
+                disparaFinal: ["funcionamiento", "conforme"],
+                texto: (d) => `Por favor confírmenos si el servicio de Internet, Cable y Telefonía ¿está todo conforme? (La pregunta es en base al plan contratado)<br><br>
+                (Preguntar en caso el plan contenga la instalación de "REPETIDOR"): ¿Por favor me confirma si está conforme la instalación de "REPETIDOR" y pudo verificar su adecuado funcionamiento?`
+            },
+            {
+                disparaFinal: ["buen día", "incognito"],
+                texto: (d) => `🔸 <strong>Respuesta Sí:</strong> Continuar validación.<br>
+                🔸 <strong>Respuesta No:</strong> Rechazamos, ¿cuál es el motivo?<br><br>
+                Muchas gracias, ¡Que tenga un buen día!<br><br>
+                <strong>Importante (VER 1.3):</strong> Al realizar la pregunta de confirmación del repetidor, es obligatorio mostrar la pantalla de Incognito ACS resaltando o seleccionando el repetidor validado.`
+            }
+        ]
     }
 };
 
+// ============================================================================
+// 4. REBATES ANTE UN RECHAZO (COMPLETOS, SIN RESUMIR NI RECORTAR)
+// ============================================================================
 const REBATES_OFICIALES = {
     "4.1_REB_MIGRA": {
-        titulo: "4.1 Rebate Migración / Cambio de Equipo",
-        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, esta migración mejora la estabilidad de su conexión y actualiza su tecnología sin costo de instalación adicional. ¿Confirmamos la visita para el <strong>${d.fechaFranja}</strong>?`
+        titulo: "4.1 Rebate - No desea la migración tecnológica",
+        subtitulo: "Cliente no desea la migración tecnológica de equipos.",
+        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, es importante realizar la actualización tecnológica de los equipos que tiene actualmente y aprovechar al 100% la velocidad que tiene contratada, una conexión más estable, mayor velocidad de navegación y una mejor experiencia con su internet. Quiero mencionar que se estará realizando cambio de equipos y cableado para mejorar su servicio.<br><br>
+        Por ello, es importante que pueda brindarnos un espacio de tiempo para realizar este trabajo.`
+    },
+    "4.2_REB_DEMORA_CAMPO": {
+        titulo: "4.2 Rebate - Demoras en la instalación en campo",
+        subtitulo: "Cliente molesto por el tiempo de instalación en campo.",
+        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, entendemos su incomodidad por el tiempo de instalación y le pedimos disculpas por la demora. Le aseguramos que nuestro técnico realizará el trabajo con el mayor cuidado para garantizar que su migración quede correctamente instalada y operativa. Le pedimos un poco de paciencia porque el objetivo es dejar su servicio funcionando al 100% y evitar futuros inconvenientes.`
     },
     "4.3_REB_DEMORA_VISITA": {
-        titulo: "4.3 Rebate Demora en Visita",
-        texto: (d) => `Comprendemos su malestar por la espera, Sr(a). <strong>${d.cliente}</strong>. Ya priorizamos su orden <strong>${d.subTipo}</strong> en el sistema para asegurar la atención en la franja <strong>${d.fechaFranja}</strong>.`
+        titulo: "4.3 Rebate - Demoras en la visita técnica",
+        subtitulo: "Cliente molesto por el tiempo de espera de la visita.",
+        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, entendemos su incomodidad por el tiempo de espera y le pedimos disculpas por los inconvenientes ocasionados. Queremos asegurarle que nuestra prioridad es completar su instalación lo antes posible para que pueda disfrutar de los servicios de Claro. Por ello, le solicitamos que nos permita realizar la visita en el horario indicado; nuestro técnico se encargará de dejar el servicio operativo y, al finalizar, se realizará un reporte fotográfico como sustento de la instalación.`
     },
     "4.4_REB_TELEFONIA": {
-        titulo: "4.4 Rebate Telefonía Fija",
-        texto: (d) => `La línea fija incluida en su paquete no genera consumo adicional si no realiza llamadas y le brinda llamadas ilimitadas a fijos Claro. ¿Mantenemos la instalación completa?`
+        titulo: "4.4 Rebate - No desea telefonía",
+        subtitulo: "Cliente rechaza el servicio de telefonía.",
+        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, recuerde que ya que está contratando el servicio de internet y por solo S/ 1 adicional puede llevar también la telefonía como parte de la promoción.<br><br>
+        Por eso, mi recomendación es que aproveche la promoción y tenga ambos servicios por solo S/ 1 adicional.`
     },
     "4.5_REB_REPETIDOR": {
-        titulo: "4.5 Rebate Repetidor WiFi",
-        texto: (d) => `El repetidor amplía la cobertura WiFi en habitaciones alejadas del router principal y el técnico lo dejará configurado y probado en su domicilio.`
+        titulo: "4.5 Rebate - No desea repetidor",
+        subtitulo: "Cliente rechaza el repetidor.",
+        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, recuerde que con el repetidor tendrá mayor cobertura de WIFI en su domicilio, podrá tener señal WIFI en lugares más alejados del router.<br><br>
+        <strong>PROMOCIÓN ACTUAL.</strong>`
     },
     "4.6_REB_NO_SERVICIO": {
-        titulo: "4.6 Rebate Desiste / No desea servicio",
-        texto: (d) => `Sr(a). <strong>${d.cliente}</strong>, antes de cancelar su solicitud podemos reagendar la visita para el día y horario que mejor se acomode a su disponibilidad sin perder su promoción vigente. ¿Le parece bien?`
+        titulo: "4.6 Rebate - No desea el servicio",
+        subtitulo: "Cliente indica que ya no desea el servicio.",
+        texto: (d) => `<strong>Yo no vivo en ese domicilio / Soy el Titular, pero yo no vivo allí</strong><br>
+        🔸 ¿En todo caso podría facilitarnos el número del usuario para poder validar si hay algún inconveniente con el servicio? ¿Y de ser así poder coordinar fecha y hora de visita?<br><br>
+        <strong>Ya no deseo, no me encontraré en casa / Ya no deseo, voy a viajar</strong><br>
+        🔸 ¿Habrá algún familiar en casa que sea mayor de edad y pueda recibir al técnico?<br>
+        🔸 ¿Me indica qué día tiene disponible para que el técnico pueda acercarse y realizar la validación del inconveniente reportado?<br><br>
+        <strong>Ya no deseo, mi servicio ya se encuentra operativo</strong><br>
+        🔸 Con esta atención, garantizamos que, si tuvo algún inconveniente, este no se vuelva a presentar.<br><br>
+        Recuerde que nuestro objetivo es brindarle un servicio de calidad, por ello es importante que reciba la atención del técnico.`
     }
 };
