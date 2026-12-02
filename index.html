@@ -3,238 +3,199 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mesa Multiskill HITSS - Control Operativo</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>Mesa Multiskill HITSS — Sistema Integral ADP &amp; Supervisión</title>
+    <link rel="stylesheet" href="styles.css?v=2026">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 
-    <!-- 1. PANTALLA DE AUTENTICACIÓN -->
-    <div id="pantalla-auth" class="auth-wrapper">
+    <!-- PANTALLA DE ACCESO -->
+    <div id="pantalla-auth" class="auth-overlay">
         <div class="auth-card">
-            <div class="auth-header">
-                <span class="badge-corp">🎄 GLOBAL HITSS PERÚ • MESA MULTISKILL</span>
-                <h2>Control Operativo y Plantillas</h2>
-                <p>Ingresa con tu Usuario E asignado (Ej: E760644)</p>
+            <div class="auth-logo">🎄 Mesa Multiskill HITSS</div>
+            <p class="auth-subtitle">Control de Gestión SOT, Teleprompter en Vivo y Supervisión</p>
+
+            <div id="paso-codigo" class="auth-step">
+                <label for="input-codigo-e">Ingresa tu Usuario E:</label>
+                <input type="text" id="input-codigo-e" placeholder="Ej: E760644" maxlength="10" autocomplete="off">
+                <button class="btn btn-primary btn-block" onclick="verificarCodigoE()">Continuar</button>
             </div>
 
-            <div id="paso-codigo">
-                <div class="form-group">
-                    <label for="input-codigo-e">Usuario E</label>
-                    <input type="text" id="input-codigo-e" placeholder="Ej: E760644 o E-999999" autocomplete="off">
+            <div id="paso-login" class="auth-step" style="display: none;">
+                <div class="user-badge-info">
+                    <strong id="saludo-reconocido">Hola</strong>
+                    <span id="detalle-reconocido"></span>
                 </div>
-                <button class="btn btn-primary btn-block" onclick="verificarCodigoE()">Continuar →</button>
-            </div>
-
-            <div id="paso-login" style="display: none;">
-                <div class="user-detected-box">
-                    <strong id="saludo-reconocido"></strong>
-                    <span id="detalle-reconocido" class="sub-badge"></span>
-                </div>
-                <div class="form-group">
-                    <label for="login-pass">Contraseña de Acceso</label>
-                    <input type="password" id="login-pass" placeholder="Ingresa tu contraseña">
-                </div>
+                <label for="login-pass">Ingresa tu Contraseña:</label>
+                <input type="password" id="login-pass" placeholder="••••••">
                 <button class="btn btn-primary btn-block" onclick="validarPassword()">Ingresar al Sistema</button>
-                <button class="btn-link" onclick="reiniciarLogin()">← Cambiar Usuario E</button>
+                <button class="btn btn-link btn-block" onclick="reiniciarLogin()">← Cambiar Usuario E</button>
             </div>
 
-            <div id="paso-activar" style="display: none;">
-                <div class="user-detected-box success">
-                    <strong id="saludo-activar"></strong>
-                    <span id="detalle-activar" class="sub-badge">Primer ingreso detectado • Activa tu clave</span>
+            <div id="paso-activar" class="auth-step" style="display: none;">
+                <div class="user-badge-info">
+                    <strong id="saludo-activar">¡Bienvenido!</strong>
+                    <span id="detalle-activar"></span>
                 </div>
-                <div class="form-group">
-                    <label for="nueva-pass">Crea tu Contraseña Personal</label>
-                    <input type="password" id="nueva-pass" placeholder="Mínimo 4 caracteres">
-                </div>
-                <button class="btn btn-success btn-block" onclick="activarCuenta()">Guardar Contraseña y Entrar</button>
-                <button class="btn-link" onclick="reiniciarLogin()">← Cambiar Usuario E</button>
+                <p class="info-text">Primera vez ingresando. Crea una contraseña para proteger tu cuenta:</p>
+                <label for="nueva-pass">Crea tu Contraseña (mín. 4 caracteres):</label>
+                <input type="password" id="nueva-pass" placeholder="Crea tu clave">
+                <button class="btn btn-success btn-block" onclick="activarCuenta()">Guardar Clave e Ingresar</button>
+                <button class="btn btn-link btn-block" onclick="reiniciarLogin()">← Volver</button>
             </div>
 
-            <div id="paso-registro-nuevo" style="display: none;">
-                <div class="user-detected-box warning">
-                    <strong>Usuario E no encontrado en padrón</strong>
-                    <span class="sub-badge">Completa tus datos operativos por única vez</span>
-                </div>
-                <div class="form-group">
-                    <label for="reg-nombre">Apellidos y Nombres Completos</label>
-                    <input type="text" id="reg-nombre" placeholder="Ej: DIAZ TINTAYA, BARBARA CRISTINA">
-                </div>
+            <div id="paso-registro-nuevo" class="auth-step" style="display: none;">
+                <p class="info-text">Usuario nuevo. Completa tus datos para registrarte:</p>
+                <label>Apellidos y Nombres Completos:</label>
+                <input type="text" id="reg-nombre" placeholder="Ej: PEREZ JUAN">
                 <div class="form-grid-2">
-                    <div class="form-group">
-                        <label for="reg-modalidad">Modalidad</label>
+                    <div>
+                        <label>Modalidad:</label>
                         <select id="reg-modalidad">
-                            <option value="Full Time">Full Time (Meta: 85)</option>
-                            <option value="Part Time">Part Time (Meta: 45)</option>
+                            <option value="Full Time">Full Time (Meta: 150 min)</option>
+                            <option value="Part Time">Part Time (Meta: 90 min)</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label for="reg-area">Área / Cola</label>
+                    <div>
+                        <label>Área / Cola:</label>
                         <select id="reg-area">
-                            <option value="Programador">Programador</option>
-                            <option value="Migraciónes">Migraciónes</option>
-                            <option value="Laraigo">Laraigo</option>
-                            <option value="Agendador">Agendador</option>
-                            <option value="Repro. Automatica">Repro. Automatica</option>
+                            <option value="Instalaciones">Instalaciones</option>
+                            <option value="Migraciónes">Migraciones</option>
+                            <option value="Post Venta">Post Venta</option>
+                            <option value="Reprogramaciones">Reprogramaciones</option>
                         </select>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label for="reg-pass">Crea una Contraseña</label>
-                    <input type="password" id="reg-pass" placeholder="Mínimo 4 caracteres">
-                </div>
-                <button class="btn btn-success btn-block" onclick="registrarDesdeCero()">Registrarme y Entrar</button>
-                <button class="btn-link" onclick="reiniciarLogin()">← Cambiar Usuario E</button>
+                <label>Crea una Contraseña:</label>
+                <input type="password" id="reg-pass" placeholder="Mínimo 4 caracteres">
+                <button class="btn btn-success btn-block" onclick="registrarDesdeCero()">Registrarme e Ingresar</button>
+                <button class="btn btn-link btn-block" onclick="reiniciarLogin()">← Volver</button>
             </div>
         </div>
     </div>
 
-    <!-- 2. APLICACIÓN PRINCIPAL -->
+    <!-- APLICACIÓN PRINCIPAL -->
     <div id="app-principal" style="display: none;">
-        
         <header class="topbar">
             <div class="topbar-left">
-                <h1>Mesa Multiskill HITSS</h1>
-                <span id="badge-rol-activo" class="role-pill">ADP</span>
+                <span class="brand">🎄 Mesa Multiskill HITSS</span>
+                <span id="badge-rol-activo" class="role-badge">ADP</span>
             </div>
             <div class="topbar-right">
-                <button class="btn btn-sm btn-success" id="btn-abrir-teleprompter" onclick="abrirVentanaFlotante('win-teleprompter')" style="display:none;">🎙️ Guía Speech Paso a Paso</button>
-                <button class="btn btn-sm btn-primary" id="btn-abrir-biblioteca" onclick="abrirVentanaFlotante('win-biblioteca-speech')" style="display:none;">📖 Todos los Speeches</button>
-                <button class="btn btn-sm btn-gold" id="btn-abrir-modal-franja" onclick="abrirVentanaFlotante('win-habilitar-franja')" style="display:none;">📅 Habilitar Franja</button>
+                <button id="btn-abrir-teleprompter" class="btn btn-sm btn-success" onclick="abrirVentanaFlotante('win-teleprompter')" style="display:none;">🎙️ Guía Speech Paso a Paso</button>
+                <button id="btn-abrir-biblioteca" class="btn btn-sm btn-primary" onclick="abrirVentanaFlotante('win-biblioteca-speech')" style="display:none;">📖 Todos los Speeches</button>
+                <button id="btn-abrir-modal-franja" class="btn btn-sm btn-warning" onclick="abrirVentanaFlotante('win-habilitar-franja')" style="display:none;">📅 Habilitar Franja</button>
                 <button class="btn btn-sm btn-outline" onclick="alternarTema()" id="btn-tema">🌙 Oscuro</button>
                 <span id="info-usuario-topbar" class="user-info-text"></span>
                 <button class="btn btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
             </div>
         </header>
 
-        <!-- VISTA A: OPERACIÓN DEL ASESOR (ADP) -->
-        <main id="vista-adp" style="display: none;">
-            <section class="adp-kpi-banner">
-                <div class="kpi-pill">
-                    <span class="kpi-label">Mi Avance (SOTs)</span>
-                    <strong id="adp-avance-hoy">0 / 85 SOTs</strong>
+        <!-- VISTA DEL ASESOR (ADP) -->
+        <main id="vista-adp" class="container" style="display: none;">
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-title">MI AVANCE (SOTS)</span>
+                    <strong class="kpi-value" id="adp-avance-hoy">0 / 85 SOTs</strong>
                 </div>
-                <div class="kpi-pill">
-                    <span class="kpi-label">Estado Rendimiento</span>
-                    <strong id="adp-estado-rendimiento">RENDIMIENTO BAJO</strong>
+                <div class="kpi-card">
+                    <span class="kpi-title">ESTADO RENDIMIENTO</span>
+                    <strong class="kpi-value" id="adp-estado-rendimiento" style="color:#b91c1c;">RENDIMIENTO BAJO</strong>
                 </div>
-                <div class="kpi-pill">
-                    <span class="kpi-label">Tiempo Hablado Estimado</span>
-                    <strong id="adp-tiempo-hablado">0 / 150 min</strong>
+                <div class="kpi-card">
+                    <span class="kpi-title">TIEMPO HABLADO ESTIMADO</span>
+                    <strong class="kpi-value" id="adp-tiempo-hablado">0 / 150 min</strong>
                 </div>
-                <div class="kpi-pill">
-                    <span class="kpi-label">Mi Ritmo (Cadencia)</span>
-                    <strong id="adp-cadencia">Sin registros</strong>
+                <div class="kpi-card">
+                    <span class="kpi-title">MI RITMO (CADENCIA)</span>
+                    <strong class="kpi-value" id="adp-cadencia">Sin registros</strong>
                 </div>
-                <div class="kpi-pill highlight">
-                    <span class="kpi-label">Ranking del Turno</span>
-                    <strong id="adp-ranking">Puesto #--</strong>
+                <div class="kpi-card">
+                    <span class="kpi-title">RANKING DEL TURNO</span>
+                    <strong class="kpi-value" id="adp-ranking">Puesto #1 de 1</strong>
                 </div>
             </section>
 
-            <div class="grid-3-cols">
-                <!-- COLUMNA 1: MODO MANUAL / PREDICTIVO -->
-                <div class="col-stack">
-                    <section class="card">
-                        <div class="card-header flex-between">
-                            <h3>1. Extracción TOA / SGA</h3>
-                            <button class="btn btn-sm btn-gold" id="btn-toggle-modo" onclick="alternarModoOperacion()">Modo: MANUAL</button>
-                        </div>
+            <section class="workspace-grid">
+                <!-- COLUMNA 1: EXTRACCIÓN TOA / SGA -->
+                <div class="panel">
+                    <div class="flex-between" style="border-bottom: 2px solid var(--dorado-navidad); padding-bottom: 8px; margin-bottom: 12px;">
+                        <h2 style="border:none; margin:0; padding:0;">1. Extracción TOA / SGA</h2>
+                        <button id="btn-toggle-modo" class="btn btn-sm btn-warning" onclick="alternarModoOperacion()">Modo: MANUAL</button>
+                    </div>
 
-                        <div id="panel-predictivo" style="display: none; background: rgba(217,119,6,0.12); padding: 8px; border-radius: 6px; margin-bottom: 8px;">
-                            <span style="font-size: 0.78rem; font-weight: 700; display:block; margin-bottom: 5px;">⚡ Modo Predictivo Activo (SGA / TOA):</span>
-                            <div class="btn-row">
-                                <button class="btn btn-sm btn-primary" onclick="leerPortapapelesPredictivo()">📋 Leer Copiado SGA</button>
-                                <button class="btn btn-sm btn-dark" onclick="capturarPantallaSGA()">📸 Leer Pantalla SGA</button>
-                            </div>
+                    <div id="panel-predictivo" style="display:none; background:#fffbeb; border:1px solid #f59e0b; padding:10px; border-radius:8px; margin-bottom:10px;">
+                        <strong style="font-size:0.8rem; color:#92400e; display:block; margin-bottom:6px;">⚡ Captura Rápida Predictivo (SGA / TOA):</strong>
+                        <div class="btn-group-2" style="margin-bottom:0;">
+                            <button class="btn btn-sm btn-primary" onclick="leerPortapapelesPredictivo()">📋 Pegar Portapapeles</button>
+                            <button class="btn btn-sm btn-success" onclick="capturarPantallaSGA()">📸 Leer Pantalla SGA</button>
                         </div>
+                    </div>
 
-                        <textarea id="rawInput" rows="5" placeholder="Pega aquí el texto extraído de TOA o SGA..."></textarea>
-                        <div class="btn-row" style="margin-top: 6px;">
-                            <button class="btn btn-primary" onclick="procesarTextoTOA()">Procesar Texto</button>
-                            <button class="btn btn-secondary" onclick="limpiarColumnas1y2()">Limpiar</button>
-                        </div>
-
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label>Número SOT</label>
-                                <input type="text" id="pvSOT" placeholder="Ej: 92201849">
-                            </div>
-                            <div class="form-group">
-                                <label>Teléfono</label>
-                                <input type="text" id="pvTel" placeholder="Ej: 987654321">
-                            </div>
-                        </div>
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label>Departamento</label>
-                                <select id="pvDepartamento">
-                                    <option value="LIMA">LIMA</option>
-                                    <option value="AREQUIPA">AREQUIPA</option>
-                                    <option value="LA LIBERTAD">LA LIBERTAD</option>
-                                    <option value="PIURA">PIURA</option>
-                                    <option value="CUSCO">CUSCO</option>
-                                    <option value="ANCASH">ANCASH</option>
-                                    <option value="CAJAMARCA">CAJAMARCA</option>
-                                    <option value="ICA">ICA</option>
-                                    <option value="JUNIN">JUNIN</option>
-                                    <option value="LAMBAYEQUE">LAMBAYEQUE</option>
-                                    <option value="TACNA">TACNA</option>
-                                    <option value="PUNO">PUNO</option>
-                                    <option value="SAN MARTIN">SAN MARTIN</option>
-                                    <option value="HUANUCO">HUANUCO</option>
-                                    <option value="MOQUEGUA">MOQUEGUA</option>
-                                    <option value="UCAYALI">UCAYALI</option>
-                                    <option value="AMAZONAS">AMAZONAS</option>
-                                    <option value="AYACUCHO">AYACUCHO</option>
-                                    <option value="APURIMAC">APURIMAC</option>
-                                    <option value="MADRE DE DIOS">MADRE DE DIOS</option>
-                                    <option value="TUMBES">TUMBES</option>
-                                    <option value="PASCO">PASCO</option>
-                                    <option value="HUANCAVELICA">HUANCAVELICA</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label>Contrata</label>
-                                <input type="text" id="pvContrata" placeholder="Ej: SAVAL">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label>Cliente (Titular)</label>
-                            <input type="text" id="pvCliente" placeholder="Nombre completo del titular">
-                        </div>
-                    </section>
-                </div>
-
-                <!-- COLUMNA 2: TIPIFICACIÓN Y PLANTILLAS -->
-                <section class="card">
-                    <div class="card-header">
-                        <h3>2. Registrar Gestión y Plantilla</h3>
+                    <textarea id="rawInput" rows="5" placeholder="Pega aquí el texto extraído de TOA o SGA..."></textarea>
+                    <div class="btn-group-2">
+                        <button class="btn btn-primary" onclick="procesarTextoTOA()">Procesar Texto</button>
+                        <button class="btn btn-secondary" onclick="limpiarColumnas1y2()">Limpiar</button>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="form-group">
+                            <label>Número SOT</label>
+                            <input type="text" id="pvSOT" placeholder="Ej: 91429927">
+                        </div>
+                        <div class="form-group">
+                            <label>Teléfono</label>
+                            <input type="text" id="pvTel" placeholder="Ej: 959747455">
+                        </div>
+                        <div class="form-group">
+                            <label>Departamento</label>
+                            <select id="pvDepartamento">
+                                <option value="LIMA">LIMA</option>
+                                <option value="AREQUIPA">AREQUIPA</option>
+                                <option value="LA LIBERTAD">LA LIBERTAD</option>
+                                <option value="PIURA">PIURA</option>
+                                <option value="LAMBAYEQUE">LAMBAYEQUE</option>
+                                <option value="CUSCO">CUSCO</option>
+                                <option value="JUNIN">JUNIN</option>
+                                <option value="ICA">ICA</option>
+                                <option value="ANCASH">ANCASH</option>
+                                <option value="CAJAMARCA">CAJAMARCA</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Contrata</label>
+                            <input type="text" id="pvContrata" placeholder="Ej: FEBEZA">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Cliente (Titular)</label>
+                        <input type="text" id="pvCliente" placeholder="Nombre completo del cliente">
+                    </div>
+                </div>
+
+                <!-- COLUMNA 2: REGISTRAR GESTIÓN Y PLANTILLA -->
+                <div class="panel">
+                    <h2>2. Registrar Gestión y Plantilla</h2>
+                    <div class="form-grid-2">
+                        <div class="form-group">
                             <label>Categoría Principal</label>
                             <select id="selectCategoria" onchange="actualizarSubcategorias()">
-                                <option value="CONFIRMA">CONFIRMA</option>
+                                <option value="CONFIRMA">CONFIRMA VISITA</option>
                                 <option value="CICLO">CICLO DE LLAMADAS</option>
                                 <option value="REPROGRAMAR">REPROGRAMAR</option>
-                                <option value="RECHAZOS">RECHAZOS</option>
                                 <option value="FUERA_TOA">FUERA DE TOA</option>
+                                <option value="RECHAZAR">RECHAZAR SOT</option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label>Cola (SOT Gestionada Manual)</label>
                             <select id="cola-manual">
-                                <option value="PROGRAMACIONES D+1">PROGRAMACIONES D+1</option>
+                                <option value="INSTALACIONES">INSTALACIONES</option>
                                 <option value="MIGRACIONES">MIGRACIONES</option>
+                                <option value="POST VENTA">POST VENTA</option>
+                                <option value="REPROGRAMACIONES">REPROGRAMACIONES</option>
                                 <option value="PREDICTIVO">PREDICTIVO</option>
-                                <option value="PM3">PM3</option>
-                                <option value="REPROAUTOMATICA">REPROAUTOMATICA</option>
-                                <option value="AM0">AM0</option>
                             </select>
                         </div>
                     </div>
@@ -244,236 +205,157 @@
                         <select id="selectSubcategoria" onchange="renderizarCamposDinamicos()"></select>
                     </div>
 
-                    <div id="contenedorDinamico" style="margin-bottom: 10px;"></div>
+                    <div id="contenedorDinamico"></div>
 
-                    <div class="btn-row">
+                    <div class="btn-group-2">
                         <button class="btn btn-primary" onclick="generarPlantillaSolo()">1. Generar</button>
                         <button class="btn btn-secondary" onclick="copiarTextoElemento('outputPlantilla')">2. Copiar</button>
                         <button class="btn btn-success" onclick="guardarGestionEnBD()">3. Guardar</button>
-                        <button class="btn btn-gold" onclick="abrirFormsAutocompletado()">4. Forms</button>
+                        <button class="btn btn-warning" onclick="abrirFormsAutocompletado()">4. Forms</button>
                     </div>
 
-                    <div class="form-group" style="margin-top: 10px;">
+                    <div class="form-group">
                         <label id="lbl-plantilla-1">Plantilla Generada</label>
-                        <textarea id="outputPlantilla" rows="8" placeholder="La plantilla generada aparecerá aquí..."></textarea>
+                        <textarea id="outputPlantilla" rows="7" readonly placeholder="La plantilla generada aparecerá aquí..."></textarea>
                     </div>
 
-                    <div id="bloque-fuera-toa-2" style="display: none; margin-top: 8px;">
-                        <div class="flex-between" style="margin-bottom: 4px;">
-                            <label style="font-weight: 700; font-size: 0.82rem;">Plantilla 2: Reagendamiento en Campo</label>
-                            <button class="btn btn-sm btn-secondary" onclick="copiarTextoElemento('outputPlantillaReproFTOA')">Copiar Reagendamiento</button>
+                    <div id="bloque-fuera-toa-2" style="display:none; margin-top:10px;">
+                        <div class="flex-between" style="margin-bottom:4px;">
+                            <label style="margin:0;">Plantilla 2: Reprogramación en Campo</label>
+                            <button class="btn btn-sm btn-secondary" onclick="copiarTextoElemento('outputPlantillaReproFTOA')">Copiar Plantilla 2</button>
                         </div>
-                        <textarea id="outputPlantillaReproFTOA" rows="6" placeholder="Plantilla de reagendamiento Fuera de TOA..."></textarea>
+                        <textarea id="outputPlantillaReproFTOA" rows="6" readonly></textarea>
                     </div>
-                </section>
+                </div>
 
-                <!-- COLUMNA 3: HISTORIAL DEL ASESOR -->
-                <section class="card">
-                    <div class="card-header flex-between">
-                        <h3>3. Mi Historial</h3>
+                <!-- COLUMNA 3: MI HISTORIAL -->
+                <div class="panel">
+                    <div class="flex-between" style="border-bottom: 2px solid var(--dorado-navidad); padding-bottom: 8px; margin-bottom: 12px;">
+                        <h2 style="border:none; margin:0; padding:0;">3. Mi Historial</h2>
                         <span id="contador-bloc" class="badge-count">Total: 0</span>
                     </div>
-                    <div class="form-group" style="margin-bottom: 8px;">
+                    <div class="form-group">
                         <label>Consultar Fecha:</label>
                         <input type="date" id="adp-filtro-fecha-historial" onchange="cargarDatosPersonalesADP()">
                     </div>
-                    <div id="lista-bloc" class="bloc-container">
-                        <p class="empty-msg">Aún no hay gestiones registradas en esta fecha.</p>
-                    </div>
-                    <button class="btn btn-dark btn-block" onclick="exportarBlocTXT()">📥 Exportar Historial (.txt)</button>
-                </section>
-            </div>
-        </main>
-
-        <!-- VISTA B: DASHBOARD GERENCIAL DEL ADMINISTRADOR -->
-        <main id="vista-admin" style="display: none;">
-            <section class="card">
-                <div class="admin-toolbar">
-                    <div>
-                        <h2>Panel Gerencial en Tiempo Real <span id="badge-realtime" class="role-pill" style="background:#15803d; color:#fff;">🟢 EN VIVO</span></h2>
-                        <p class="muted-text">Regla KPI: &lt; 60 Rendimiento Bajo • &gt; 61 Rendimiento Medio • &ge; 85 Cumple la Meta (150m FT / 90m PT)</p>
-                    </div>
-                    <div class="admin-filters">
-                        <select id="admin-filtro-area" onchange="cargarDashboardSupervisor()">
-                            <option value="TODAS">Todas las Áreas</option>
-                            <option value="Programador">Programador</option>
-                            <option value="Migraciónes">Migraciónes</option>
-                            <option value="Laraigo">Laraigo</option>
-                            <option value="Agendador">Agendador</option>
-                            <option value="Repro. Automatica">Repro. Automatica</option>
-                        </select>
-                        <select id="admin-modo-filtro" onchange="cambiarModoFiltroAdmin()">
-                            <option value="dia" selected>Hoy / Día Específico</option>
-                            <option value="mes">Consolidado Mensual</option>
-                            <option value="todo">Todo el Historial</option>
-                        </select>
-                        <input type="date" id="admin-filtro-fecha" onchange="cargarDashboardSupervisor()">
-                        <input type="month" id="admin-filtro-mes" style="display: none;" onchange="cargarDashboardSupervisor()">
-                        <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
-                        <button class="btn btn-success" onclick="exportarReporteAdminCSV()">📊 Exportar CSV</button>
-                    </div>
-                </div>
-
-                <div class="admin-kpi-grid">
-                    <div class="stat-box">
-                        <span>Total SOTs Gestionadas</span>
-                        <strong id="kpi-global-sots">0</strong>
-                    </div>
-                    <div class="stat-box">
-                        <span>% Confirmados / Contactabilidad</span>
-                        <strong id="kpi-global-efectividad">0% / 0%</strong>
-                    </div>
-                    <div class="stat-box">
-                        <span>Cumplen Meta (&ge;85) / Medio (&gt;61)</span>
-                        <strong id="kpi-global-cumplen">0 / 0</strong>
-                    </div>
-                    <div class="stat-box">
-                        <span>Tiempo Hablado Prom.</span>
-                        <strong id="kpi-global-cadencia">-- min</strong>
-                    </div>
-                </div>
-
-                <div class="charts-grid">
-                    <div class="chart-card">
-                        <canvas id="grafico-horas"></canvas>
-                    </div>
-                    <div class="chart-card">
-                        <canvas id="grafico-gestiones"></canvas>
-                    </div>
-                </div>
-
-                <div class="table-responsive">
-                    <table class="matrix-table" id="tabla-reporte-admin">
-                        <thead>
-                            <tr>
-                                <th rowspan="2">#</th>
-                                <th rowspan="2">Asesor</th>
-                                <th rowspan="2">Antig.</th>
-                                <th rowspan="2">Mod.</th>
-                                <th rowspan="2">Área</th>
-                                <th colspan="14">Intervalo Horario (07:00 a 20:00+)</th>
-                                <th colspan="4">Desglose Gestión</th>
-                                <th rowspan="2">SOTs / Meta</th>
-                                <th rowspan="2">T. Hablado</th>
-                                <th rowspan="2">Estado Rendimiento</th>
-                                <th rowspan="2">Cadencia</th>
-                            </tr>
-                            <tr>
-                                <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th>
-                                <th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20+</th>
-                                <th>CONF</th><th>NO CONT</th><th>RECH</th><th>REPRO</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-admin-body">
-                            <tr><td colspan="27" style="text-align:center;">Cargando datos...</td></tr>
-                        </tbody>
-                    </table>
+                    <div id="lista-bloc" class="bloc-container"></div>
+                    <button class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="exportarBlocTXT()">⬇️ Exportar Historial (.TXT)</button>
                 </div>
             </section>
         </main>
+
+        <!-- VISTA SUPERVISOR (ADMIN) -->
+        <main id="vista-admin" class="container" style="display: none;">
+            <div class="panel">
+                <div class="flex-between">
+                    <h2>Panel de Supervisión en Vivo</h2>
+                    <div style="display:flex; gap:8px;">
+                        <input type="date" id="admin-filtro-fecha" onchange="cargarDashboardSupervisor()">
+                        <button class="btn btn-primary" onclick="cargarDashboardSupervisor()">🔄 Actualizar</button>
+                    </div>
+                </div>
+                <div id="tabla-supervision-contenedor" style="margin-top:12px;"></div>
+            </div>
+        </main>
     </div>
 
-    <!-- ========================================================================
-         VENTANA FLOTANTE 1: HABILITAR FRANJA (ARRASTRABLE Y NO BLOQUEANTE)
-         ======================================================================== -->
-    <div id="win-habilitar-franja" class="floating-win" style="display: none; top: 80px; right: 24px; width: 390px;">
-        <div class="floating-header" id="header-win-franja">
-            <span>📅 Formato para Habilitar Franja</span>
-            <div class="floating-controls">
-                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-habilitar-franja', 'Habilitar Franja')" title="Sacar fuera del navegador (Siempre encima)">📌</button>
-                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-habilitar-franja')" title="Cerrar">✕</button>
-            </div>
-        </div>
-        <div class="floating-body">
-            <div class="form-group">
-                <label>Supervisor / Jefe a Cargo (Editable)</label>
-                <input type="text" id="inputSupCargo" placeholder="Escribe el nombre del jefe a cargo..." oninput="actualizarFormatoHabilitarFranja()">
-            </div>
-            <textarea id="outputHabilitarFranja" rows="6" readonly style="margin-bottom: 8px; font-size: 0.82rem;"></textarea>
-            <div class="btn-row">
-                <button class="btn btn-sm btn-primary" onclick="actualizarFormatoHabilitarFranja()">Actualizar</button>
-                <button class="btn btn-sm btn-success" onclick="copiarTextoElemento('outputHabilitarFranja')">Copiar Formato</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================================================
-         VENTANA FLOTANTE 2: TELEPROMPTER SPEECH PASO A PASO (ESQUINA INFERIOR)
-         ======================================================================== -->
-    <div id="win-teleprompter" class="floating-win" style="display: none; bottom: 18px; left: 18px; width: 450px;">
+    <!-- ====================================================================== -->
+    <!-- VENTANA FLOTANTE 1: TELEPROMPTER SPEECH PASO A PASO + VOZ EN VIVO      -->
+    <!-- ====================================================================== -->
+    <div id="win-teleprompter" class="floating-win oculto" style="width: 450px; top: 75px; left: 20px;">
         <div class="floating-header" id="header-win-teleprompter">
             <span>🎙️ Asistente Speech en Vivo <span id="badge-mic-estado" class="mic-live-badge" style="display:none;">● ESCUCHANDO</span></span>
             <div class="floating-controls">
-                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-teleprompter', 'Guía Speech HITSS')" title="Sacar fuera del navegador (Siempre encima)">📌</button>
-                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-teleprompter')" title="Cerrar">✕</button>
+                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-teleprompter', 'Guía Speech HITSS')" title="Sacar fuera del navegador (Siempre visible encima de TOA/SGA)">📌</button>
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-teleprompter')" title="Cerrar ventana">✕</button>
             </div>
         </div>
         <div class="floating-body">
-            <div class="flex-between" style="gap: 6px; margin-bottom: 8px;">
-                <select id="select-speech-guion" onchange="reiniciarPasosSpeech()" style="flex:1; font-size:0.8rem;"></select>
-                <button class="btn btn-sm btn-danger" id="btn-escucha-voz" onclick="alternarEscuchaSpeech()">🎤 Iniciar Voz</button>
+            <div style="display:flex; gap:6px; margin-bottom:8px;">
+                <select id="select-speech-guion" onchange="reiniciarPasosSpeech()" style="flex:1;"></select>
+                <button id="btn-escucha-voz" class="btn btn-sm btn-primary" onclick="alternarEscuchaSpeech()">🎤 Iniciar Voz</button>
             </div>
 
-            <!-- Indicador de progreso de los 4 pasos -->
-            <div class="speech-step-pills" id="teleprompter-pills">
-                <div class="step-pill active">1. Saludo</div>
-                <div class="step-pill">2. Titular</div>
-                <div class="step-pill">3. Validación</div>
-                <div class="step-pill">4. Cierre</div>
+            <div id="teleprompter-pills" class="speech-step-pills">
+                <span class="step-pill active">1. Saludo</span>
+                <span class="step-pill">2. Titular</span>
+                <span class="step-pill">3. Validación</span>
+                <span class="step-pill">4. Cierre</span>
             </div>
 
-            <!-- Tarjeta con indicación activa -->
             <div class="speech-prompt-box">
-                <span class="speech-instruction-tag" id="teleprompter-etiqueta">1. Preséntate como:</span>
-                <div id="teleprompter-contenido"></div>
+                <span id="teleprompter-etiqueta" class="speech-instruction-tag">1. Preséntate como:</span>
+                <div id="teleprompter-contenido">Cargando guión...</div>
             </div>
+
+            <div id="teleprompter-transcripcion" style="font-size:0.75rem; color:#64748b; font-style:italic; margin-bottom:8px; min-height:16px;"></div>
 
             <div class="flex-between">
                 <button class="btn btn-sm btn-secondary" onclick="cambiarPasoSpeech(-1)">← Anterior</button>
-                <span id="teleprompter-transcripcion" style="font-size:0.72rem; color:#64748b; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                <button class="btn btn-sm btn-danger" onclick="mostrarAlertaRebate('4.6_REB_NO_SERVICIO')">🛡️ Rebates</button>
                 <button class="btn btn-sm btn-success" onclick="cambiarPasoSpeech(1)">Siguiente Paso →</button>
             </div>
 
-            <!-- ALERTA DE OBJECIÓN / REBATE -->
-            <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display: none;">
+            <div id="teleprompter-rebate-box" class="rebate-alert-box" style="display:none;">
                 <div class="flex-between">
-                    <strong style="color:#b91c1c; font-size:0.82rem;">⚠️ ¡Uy! El cliente desea rechazar / objeción. Aplica esto:</strong>
-                    <button class="btn btn-sm" style="padding:1px 6px;" onclick="document.getElementById('teleprompter-rebate-box').style.display='none'">✕</button>
+                    <strong style="color:#b91c1c; font-size:0.78rem;">🛡️ Objeción / Rebate Oficial:</strong>
+                    <button class="btn btn-sm btn-link" onclick="document.getElementById('teleprompter-rebate-box').style.display='none'">Ocultar</button>
                 </div>
-                <div class="rebate-chips" id="rebate-chips-container"></div>
-                <div id="rebate-texto-activo" style="margin-top:6px; font-size:0.82rem; background:#fff; padding:7px; border-radius:6px; color:#1e293b;"></div>
+                <div id="rebate-chips-container" class="rebate-chips"></div>
+                <div id="rebate-texto-activo" style="font-size:0.8rem; margin-top:6px; color:#1e293b;"></div>
             </div>
         </div>
     </div>
 
-    <!-- ========================================================================
-         VENTANA FLOTANTE 3: BIBLIOTECA COMPLETA DE SPEECHES
-         ======================================================================== -->
-    <div id="win-biblioteca-speech" class="floating-win" style="display: none; top: 90px; left: 260px; width: 520px; max-height: 75vh;">
-        <div class="floating-header" id="header-win-teleprompter">
-            <span>📖 Biblioteca Oficial: Speech Fija Masiva <span id="badge-mic-estado" class="mic-live-badge" style="display:none;">● ESCUCHANDO</span></span>
+    <!-- ====================================================================== -->
+    <!-- VENTANA FLOTANTE 2: BIBLIOTECA OFICIAL DE TODOS LOS SPEECHES           -->
+    <!-- ====================================================================== -->
+    <div id="win-biblioteca-speech" class="floating-win oculto" style="width: 520px; top: 85px; left: 40px;">
+        <div class="floating-header" id="header-win-biblioteca">
+            <span>📖 Biblioteca Oficial: Speech Fija Masiva</span>
             <div class="floating-controls">
-                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-teleprompter', 'Guía Speech HITSS')" title="Sacar fuera del navegador (Siempre encima)">📌</button>
-                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-teleprompter')" title="Cerrar">✕</button>
+                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-biblioteca-speech', 'Biblioteca Speech HITSS')" title="Sacar fuera del navegador (Siempre visible)">📌</button>
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-biblioteca-speech')" title="Cerrar ventana">✕</button>
             </div>
         </div>
-        <div class="floating-body">
-            <div class="btn-row" style="margin-bottom: 8px; flex-wrap: wrap;">
+        <div class="floating-body" style="max-height: 72vh;">
+            <div class="btn-group-2" style="margin-bottom:10px;">
                 <button class="btn btn-sm btn-primary" onclick="filtrarBibliotecaSpeech('TODOS')">Todos</button>
                 <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('1. Programación')">1. Programación</button>
                 <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('2. Seguimiento')">2. Seguimiento</button>
                 <button class="btn btn-sm btn-secondary" onclick="filtrarBibliotecaSpeech('3. Validación')">3. Validación</button>
                 <button class="btn btn-sm btn-danger" onclick="filtrarBibliotecaSpeech('4. Rebates')">4. Rebates</button>
             </div>
-            <div id="contenedor-biblioteca-speeches" style="display:flex; flex-direction:column; gap:10px;"></div>
+            <div id="contenedor-biblioteca-speeches" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- VENTANA FLOTANTE 3: FORMATO PARA HABILITAR FRANJA                      -->
+    <!-- ====================================================================== -->
+    <div id="win-habilitar-franja" class="floating-win oculto" style="width: 400px; top: 95px; left: 60px;">
+        <div class="floating-header" id="header-win-franja">
+            <span>📅 Formato para Habilitar Franja</span>
+            <div class="floating-controls">
+                <button class="floating-btn-icon" onclick="sacarVentanaFueraDePantalla('win-habilitar-franja', 'Habilitar Franja HITSS')" title="Sacar fuera del navegador (Siempre visible)">📌</button>
+                <button class="floating-btn-icon" onclick="cerrarVentanaFlotante('win-habilitar-franja')" title="Cerrar ventana">✕</button>
+            </div>
+        </div>
+        <div class="floating-body">
+            <div class="form-group">
+                <label>Supervisor a Cargo:</label>
+                <input type="text" id="inputSupCargo" placeholder="Nombre del supervisor" oninput="actualizarFormatoHabilitarFranja()">
+            </div>
+            <textarea id="outputHabilitarFranja" rows="7" readonly></textarea>
+            <button class="btn btn-primary btn-block" style="margin-top:8px;" onclick="copiarTextoElemento('outputHabilitarFranja')">📋 Copiar Formato</button>
         </div>
     </div>
 
     <div id="toast" class="toast"></div>
 
-    <!-- SCRIPTS MODULARES -->
-    <script src="speeches.js?v=2"></script>
-    <script src="adp.js?v=2"></script>
-    <script src="admin.js?v=2"></script>
+    <!-- SCRIPTS CON ?v=2026 PARA FORZAR ACTUALIZACIÓN SIN CACHÉ -->
+    <script src="speeches.js?v=2026"></script>
+    <script src="adp.js?v=2026"></script>
+    <script src="admin.js?v=2026"></script>
 </body>
 </html>
