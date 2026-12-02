@@ -1071,14 +1071,12 @@ function obtenerFechaYFranjaFormateada() {
 function formatearNombreCorto(nombreCompleto) {
     if (!nombreCompleto) return "ASESOR HITSS";
     const limpio = nombreCompleto.toUpperCase().trim();
-    // Si viene con coma desde Forms: "RODRIGUEZ FIGEROA, ANDRE ALEXIS"
     if (limpio.includes(',')) {
         const [apellidos, nombres] = limpio.split(',').map(s => s.trim());
         const primerNombre = (nombres || '').split(/\s+/)[0] || '';
         const primerApellido = (apellidos || '').split(/\s+/)[0] || '';
         return `${primerNombre} ${primerApellido}`.trim();
     }
-    // Si viene sin coma: "KELLY ADELIT CHACON COAQUIRA" -> "KELLY CHACON"
     const partes = limpio.split(/\s+/);
     if (partes.length >= 3) {
         return `${partes[0]} ${partes[partes.length - 2]}`;
@@ -1099,6 +1097,7 @@ function generarPlantillaSolo() {
     const motivoDetalle = v('inputMotivoDetalle') || "# Cambios en las fechas y franjas solicitadas";
     const personaContesta = v('inputPersonaContesta') || clienteData.cliente;
     const submotivo = v('selectSubmotivoRechazo') || v('selectSubmotivo') || motivoDetalle;
+
     const nombreCorto = formatearNombreCorto(usuarioActivo.nombre_completo);
     const realizadorCompleto = `${nombreCorto} - ADP MULTISKILL HITSS`;
 
@@ -1108,17 +1107,17 @@ function generarPlantillaSolo() {
             p = `*FUERA DE TOA*\n📌 SOT: ${clienteData.sot}\n⚙️ SUB TIPO: ${subTipoExtraido}\n🏡 DIRECCIÓN: ${direccionExtraida}\n📍 DISTRITO: ${distritoExtraido}\n🛠️ SERVICIO: FTTH\n🔑 PLANO: ${planoExtraido}\n👤 CLIENTE: ${clienteData.cliente}\n🔢 COD CLIENTE: ${codClienteExtraido}\n📱 CELULAR DEL CLIENTE: ${clienteData.telefono}\n📅 FECHA Y FRANJA: ${fechaVisita}${lineaObs}\n✍️ REALIZADO POR: ${realizadorCompleto}`;
             const elReproFTOA = document.getElementById('outputPlantillaReproFTOA');
             if (elReproFTOA) {
-                elReproFTOA.value = `MESA MULTISKILL HITSS\nREPROGRAMADO EN CAMPO / REAGENDADO POR CLIENTE\nMOTIVO DE REPROGRAMACIÓN: CLIENTE ${motivoDetalle}\nCLIENTE: ${clienteData.cliente}\nTELÉFONO: ${clienteData.telefono}\nNUEVA FECHA Y FRANJA DE VISITA: ${fechaVisita}\nOBSERVACIÓN: ${obs}\nCONTRATA: ${clienteData.contrata}\nREALIZADO POR: ${usuarioActivo.nombre_completo.toUpperCase()}\nCÓD LLAMADA: ${idLlamada}`;
+                elReproFTOA.value = `MESA MULTISKILL HITSS\nREPROGRAMADO EN CAMPO / REAGENDADO POR CLIENTE\nMOTIVO DE REPROGRAMACIÓN: CLIENTE ${motivoDetalle}\nCLIENTE: ${clienteData.cliente}\nTELÉFONO: ${clienteData.telefono}\nNUEVA FECHA Y FRANJA DE VISITA: ${fechaVisita}\nOBSERVACIÓN: ${obs}\nCONTRATA: ${clienteData.contrata}\nREALIZADO POR: ${nombreCorto}\nCÓD LLAMADA: ${idLlamada}`;
             }
             break;
         case 'CONF_LLAMADA':
-            p = `MESA MULTISKILL HITSS - CONFIRMA VISITA\nSOT: ${clienteData.sot}\nDÍA Y FRANJA: ${fechaVisita}\nCLIENTE: ${clienteData.cliente}\nNUMERO: ${clienteData.telefono}\nCONTRATA: ${clienteData.contrata}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${usuarioActivo.nombre_completo.toUpperCase()}`;
+            p = `MESA MULTISKILL HITSS - CONFIRMA VISITA\nSOT: ${clienteData.sot}\nDÍA Y FRANJA: ${fechaVisita}\nCLIENTE: ${clienteData.cliente}\nNUMERO: ${clienteData.telefono}\nCONTRATA: ${clienteData.contrata}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${nombreCorto}`;
             break;
         case 'CONF_ADELANTO':
             p = `MESA MULTISKILL HITSS - ADELANTA VISITA\nSOT: ${clienteData.sot}\nDÍA Y FRANJA: ${fechaVisita}\nCLIENTE: ${clienteData.cliente}\nNUMERO: ${clienteData.telefono}\nCONTRATA: ${clienteData.contrata}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
             break;
         case 'CONF_MANTIENE':
-            p = `MESA MULTISKILL HITSS - MANTIENE FECHA DE VISITA\nSOT: ${clienteData.sot}\nDÍA Y FRANJA: ${fechaVisita}\nCLIENTE: ${clienteData.cliente}\nNUMERO: ${clienteData.telefono}\nCONTRATA: ${clienteData.contrata}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${usuarioActivo.nombre_completo.toUpperCase()}`;
+            p = `MESA MULTISKILL HITSS - MANTIENE FECHA DE VISITA\nSOT: ${clienteData.sot}\nDÍA Y FRANJA: ${fechaVisita}\nCLIENTE: ${clienteData.cliente}\nNUMERO: ${clienteData.telefono}\nCONTRATA: ${clienteData.contrata}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${nombreCorto}`;
             break;
         case 'CICLO_CONTACTO':
             p = `MESA MULTISKILL HITSS - CICLO DE LLAMADAS\nCICLO DE LLAMADA NRO: ${v('inputCiclo') || '1'}\nCANTIDAD DE LLAMADAS: ${v('inputCantLlamadas') || '4'}\nNUMERO: ${clienteData.telefono}\nMOTIVO: FALTA DE CONTACTO\nSUB-MOTIVO: ${v('selectSubmotivo')}${lineaObs}\nID DE LLAMADA: ${idLlamada}\nREALIZADO POR: ${realizadorCompleto}`;
